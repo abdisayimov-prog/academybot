@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Apex Academy | Telegram Mini App</title>
+  <title>O'quv Markazi | Telegram Mini App</title>
 
   <!-- Telegram Web App SDK -->
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -102,7 +102,7 @@
         </div>
         <div>
           <div class="flex items-center gap-2">
-            <h1 class="text-base font-extrabold tracking-tight">Apex Academy</h1>
+            <h1 id="centerBrandTitle" class="text-base font-extrabold tracking-tight">O'quv Markazi</h1>
             <span id="roleBadge" class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 mr-1 animate-ping"></span> O'quvchi
             </span>
@@ -138,7 +138,7 @@
               🎓 QABUL OCHIQ
             </span>
           </div>
-          <h2 class="text-xl font-extrabold leading-tight mb-1.5">Apex Academy — Bilim va Kelajak Maskani</h2>
+          <h2 id="heroCenterTitle" class="text-xl font-extrabold leading-tight mb-1.5">Bilim va Kelajak Maskani</h2>
           <p class="text-xs text-white/80 mb-4 leading-relaxed">
             Ingliz tili, IT va matematika yo'nalishlarida zamonaviy kurslar hamda professional ustozlardan sifatli ta'lim oling.
           </p>
@@ -239,12 +239,12 @@
         <h4 class="text-sm font-bold text-white mb-1 flex items-center gap-2">
           <i class="fa-solid fa-location-dot text-rose-500"></i> Bizning Markaz
         </h4>
-        <p class="text-xs text-slate-300 mb-1.5">Qashqadaryo viloyati, Qarshi shahri.</p>
-        <p onclick="copyCenterPhone()" class="text-xs text-emerald-400 font-semibold mb-3 flex items-center gap-1.5 cursor-pointer w-fit" title="Raqamni nusxalash">
-          <i class="fa-solid fa-phone text-[10px]"></i> +998 95 901 14 45
+        <p id="centerAddressText" class="text-xs text-slate-300 mb-1.5">Manzil yuklanmoqda...</p>
+        <p id="centerPhoneText" onclick="copyCenterPhone()" class="text-xs text-emerald-400 font-semibold mb-3 flex items-center gap-1.5 cursor-pointer w-fit" title="Raqamni nusxalash">
+          <i class="fa-solid fa-phone text-[10px]"></i> ...
         </p>
         <div class="grid grid-cols-2 gap-2">
-          <a href="tel:+998959011445" class="py-2.5 px-3 bg-slate-800/90 hover:bg-slate-800 rounded-xl text-center text-xs font-semibold text-slate-200 border border-white/5 flex items-center justify-center gap-2 active:scale-95">
+          <a id="centerPhoneLink" href="tel:+998959011445" class="py-2.5 px-3 bg-slate-800/90 hover:bg-slate-800 rounded-xl text-center text-xs font-semibold text-slate-200 border border-white/5 flex items-center justify-center gap-2 active:scale-95">
             <i class="fa-solid fa-phone text-emerald-400"></i> Qo'ng'iroq
           </a>
           <button onclick="openTelegramBot()" class="py-2.5 px-3 bg-indigo-600/20 hover:bg-indigo-600/30 rounded-xl text-center text-xs font-semibold text-indigo-300 border border-indigo-500/30 flex items-center justify-center gap-2 active:scale-95">
@@ -579,9 +579,33 @@
 
         </div>
 
-        <!-- SUB-VIEW 3: USTOZLARNI BOSHQARISH (ADMIN) -->
+        <!-- SUB-VIEW 3: USTOZLAR VA MARKAZ SOZLAMALARI (ADMIN) -->
         <div id="teacherManagementView" class="hidden space-y-3">
-          
+
+          <!-- White-Label: Markaz Sozlamalari Kartasi -->
+          <div class="glass-card rounded-2xl p-4 border border-emerald-500/20 shadow-lg">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-white mb-1 flex items-center gap-1.5">
+              <i class="fa-solid fa-building text-emerald-400"></i> Markaz Sozlamalari (White-Label)
+            </h4>
+            <p class="text-[11px] text-slate-400 mb-3 leading-relaxed">
+              Markaz nomi, shiori, manzili va aloqa raqamini kiriting — butun ilova va xabarnomalar avtomatik shu brendga moslanadi:
+            </p>
+            <form id="centerSettingsForm" onsubmit="saveCenterSettings(event)" class="space-y-2">
+              <div class="grid grid-cols-2 gap-2">
+                <input type="text" id="settingCenterName" required placeholder="Markaz nomi" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+                <input type="text" id="settingCenterTagline" placeholder="Shior (masalan: Bilim Maskani)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+              </div>
+              <input type="text" id="settingCenterAddress" placeholder="Manzil (shahar, ko'cha)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+              <div class="grid grid-cols-2 gap-2">
+                <input type="tel" id="settingCenterPhone" placeholder="+998 90 123 45 67" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+                <input type="text" id="settingCenterChannel" placeholder="@kanal_username" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+              </div>
+              <button type="submit" id="btnSaveCenterSettings" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md active:scale-95 flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-floppy-disk"></i> Markaz Ma'lumotlarini Saqlash
+              </button>
+            </form>
+          </div>
+
           <!-- Yangi o'qituvchi qo'shish kartasi -->
           <div class="glass-card rounded-2xl p-4 border border-indigo-500/20 shadow-lg">
             <h4 class="text-xs font-bold uppercase tracking-wider text-white mb-1.5 flex items-center gap-1.5">
@@ -660,7 +684,7 @@
               <div class="grid grid-cols-2 gap-2">
                 <div>
                   <label class="block text-[11px] font-semibold text-slate-400 mb-1">Ustoz</label>
-                  <input type="text" id="smmTeacher" value="Sherzodbek" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
+                  <input type="text" id="smmTeacher" placeholder="Ustoz ismi" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
                 </div>
                 <div>
                   <label class="block text-[11px] font-semibold text-slate-400 mb-1">Dars Vaqti</label>
@@ -841,7 +865,7 @@
             <i class="fa-solid fa-robot"></i>
           </div>
           <div class="bg-slate-800/90 border border-white/5 rounded-2xl rounded-tl-sm p-3 text-xs leading-relaxed text-slate-200">
-            Assalomu alaykum! Men <strong>Apex Academy AI</strong> maslahatchisiman. 🎓<br><br>
+            Assalomu alaykum! Men <strong id="aiWelcomeCenter">AI Maslahatchi</strong>man. 🎓<br><br>
             Sizga kurslarimiz, narxlar va dars vaqtlari haqida ma'lumot bera olaman. Kursga yozilish uchun ismingiz va telefon raqamingizni shu yerga yozib qoldirishingiz mumkin!
           </div>
         </div>
@@ -1052,7 +1076,7 @@
       </span>
 
       <h3 id="ticketNumberDisplay" class="text-2xl font-black text-white font-mono mb-1">#MOCK-001</h3>
-      <p id="ticketExamTitle" class="text-xs text-slate-400 mb-4">Apex Academy Rasmiy IELTS Mock Imtihoni</p>
+      <p id="ticketExamTitle" class="text-xs text-slate-400 mb-4">Rasmiy Mock Imtihoni</p>
 
       <div class="p-3.5 rounded-2xl bg-slate-900/90 border border-white/10 text-left space-y-2 text-xs mb-4">
         <div class="flex justify-between">
@@ -1069,7 +1093,7 @@
         </div>
         <div class="flex justify-between border-t border-white/5 pt-1.5">
           <span class="text-slate-400">Manzil:</span>
-          <span class="font-semibold text-slate-300">Apex Academy Bosh Binosi</span>
+          <span id="ticketVenue" class="font-semibold text-slate-300">O'quv Markazi Bosh Binosi</span>
         </div>
       </div>
       <p id="ticketTelegramNote" class="text-[11px] text-emerald-300 mb-3 hidden"></p>
@@ -1198,7 +1222,99 @@
     }
 
     // Sahifa yuklanganda ishga tushish
+    let centerSettings = {
+      center_name: "O'quv Markazi",
+      center_tagline: 'Bilim va Kelajak Maskani',
+      center_address: '',
+      center_phone: '',
+      channel_username: '',
+      bot_username: ''
+    };
+
+    function applyCenterSettings(cfg = {}) {
+      centerSettings = { ...centerSettings, ...cfg };
+      const cName = centerSettings.center_name || "O'quv Markazi";
+      const cTag = centerSettings.center_tagline || 'Bilim va Kelajak Maskani';
+      const cAddr = centerSettings.center_address || '';
+      const cPhone = centerSettings.center_phone || '';
+
+      document.title = `${cName} | Telegram Mini App`;
+      const brandEl = document.getElementById('centerBrandTitle');
+      if (brandEl) brandEl.textContent = cName;
+      const heroEl = document.getElementById('heroCenterTitle');
+      if (heroEl) heroEl.textContent = cTag ? `${cName} — ${cTag}` : cName;
+      const addrEl = document.getElementById('centerAddressText');
+      if (addrEl) addrEl.textContent = cAddr || "Manzil sozlamalarda ko'rsatilmagan";
+      const phoneEl = document.getElementById('centerPhoneText');
+      if (phoneEl) phoneEl.innerHTML = `<i class="fa-solid fa-phone text-[10px]"></i> ${cPhone || "Telefon kiritilmagan"}`;
+      const phoneLinkEl = document.getElementById('centerPhoneLink');
+      if (phoneLinkEl && cPhone) phoneLinkEl.href = `tel:${cPhone.replace(/[^+\d]/g, '')}`;
+      const aiWelcomeEl = document.getElementById('aiWelcomeCenter');
+      if (aiWelcomeEl) aiWelcomeEl.textContent = `${cName} AI maslahatchisi`;
+      const ticketVenueEl = document.getElementById('ticketVenue');
+      if (ticketVenueEl) ticketVenueEl.textContent = `${cName}${cAddr ? ' (' + cAddr + ')' : ''}`;
+
+      const sNameIn = document.getElementById('settingCenterName');
+      const sTagIn = document.getElementById('settingCenterTagline');
+      const sAddrIn = document.getElementById('settingCenterAddress');
+      const sPhoneIn = document.getElementById('settingCenterPhone');
+      const sChanIn = document.getElementById('settingCenterChannel');
+      if (sNameIn) sNameIn.value = cName;
+      if (sTagIn) sTagIn.value = cTag;
+      if (sAddrIn) sAddrIn.value = cAddr;
+      if (sPhoneIn) sPhoneIn.value = cPhone;
+      if (sChanIn) sChanIn.value = centerSettings.channel_username || '';
+    }
+
+    async function loadCenterSettings() {
+      try {
+        const res = await fetch('/api/settings');
+        const data = await res.json();
+        if (data.success) applyCenterSettings(data);
+      } catch (e) {}
+    }
+
+    async function saveCenterSettings(e) {
+      if (e) e.preventDefault();
+      const btn = document.getElementById('btnSaveCenterSettings');
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner animate-spin"></i> Saqlanmoqda...';
+      }
+      try {
+        const payload = {
+          center_name: document.getElementById('settingCenterName')?.value?.trim(),
+          center_tagline: document.getElementById('settingCenterTagline')?.value?.trim(),
+          center_address: document.getElementById('settingCenterAddress')?.value?.trim(),
+          center_phone: document.getElementById('settingCenterPhone')?.value?.trim(),
+          channel_username: document.getElementById('settingCenterChannel')?.value?.trim()
+        };
+        const res = await fetch('/api/settings/center', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.success) {
+          applyCenterSettings(data);
+          const smmCh = document.getElementById('smmChannel');
+          if (smmCh && data.channel_username) smmCh.value = data.channel_username;
+          alert(`✅ Markaz sozlamalari saqlandi!\nEndi butun tizim "${data.center_name}" brendida ishlaydi.`);
+        } else {
+          alert(`❌ Xatolik: ${data.error || 'Saqlab bo\'lmadi'}`);
+        }
+      } catch (err) {
+        alert('Server bilan bog\'lanishda xatolik');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Markaz Ma\'lumotlarini Saqlash';
+        }
+      }
+    }
+
     window.addEventListener('DOMContentLoaded', async () => {
+      loadCenterSettings();
       // 1. Foydalanuvchi ismini chiqarish
       let displayName = paramName || '';
       if (!displayName && tg?.initDataUnsafe?.user) {
@@ -1722,17 +1838,13 @@
     }
 
     // --- TO'LOV CHEKINI YUKLASH (Masterplan 4-band) ---
-    function openReceiptModal() {
-      if (tg?.HapticFeedback) tg.HapticFeedback.impactOccurred('medium');
-      document.getElementById('receiptModal').classList.remove('hidden');
-    }
-
     function openReceiptModal(provider = '') {
       if (tg?.HapticFeedback) tg.HapticFeedback.impactOccurred('medium');
       const note = document.getElementById('receiptProviderNote');
       if (note) {
         if (provider) {
-          note.innerHTML = `💳 <b>${provider}</b> orqali to'lovni amalga oshirib (+998 95 901 14 45 bilan bog'lanishingiz mumkin), chek skrinshotini shu yerga yuklang:`;
+          const phoneHint = centerSettings.center_phone ? ` (${centerSettings.center_phone} bilan bog'lanishingiz mumkin)` : '';
+          note.innerHTML = `💳 <b>${provider}</b> orqali to'lovni amalga oshirib${phoneHint}, chek skrinshotini shu yerga yuklang:`;
           note.classList.remove('hidden');
         } else {
           note.classList.add('hidden');
@@ -2743,7 +2855,7 @@
 
     async function askAI(userQuestion) {
       const userId = tg?.initDataUnsafe?.user?.id ? String(tg.initDataUnsafe.user.id) : 'guest';
-      const response = await fetch('https://abdisayimov.app.n8n.cloud/webhook/apex-chat', {
+      const response = await fetch('/api/ai-chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -2927,22 +3039,26 @@ Ma'lumotlaringiz markazimiz jadvaliga (Google Sheets) kiritildi. Tez orada admin
     }
 
     function copyCenterPhone() {
-      const phone = '+998959011445';
+      const displayPhone = centerSettings.center_phone || '';
+      if (!displayPhone) return;
+      const phone = displayPhone.replace(/[^+\d]/g, '') || displayPhone;
       if (navigator.clipboard) {
         navigator.clipboard.writeText(phone).then(() => {
-          alert('📞 Telefon raqam nusxalandi: +998 95 901 14 45');
+          alert(`📞 Telefon raqam nusxalandi: ${displayPhone}`);
         }).catch(() => {});
       }
     }
 
     function openTelegramBot() {
       if (tg?.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+      const botUser = (centerSettings.bot_username || 'eduwithn8n_bot').replace(/^@/, '');
+      const botUrl = `https://t.me/${botUser}`;
       if (tg && tg.initData) {
         tg.close();
       } else if (tg?.openTelegramLink) {
-        tg.openTelegramLink('https://t.me/eduwithn8n_bot');
+        tg.openTelegramLink(botUrl);
       } else {
-        window.open('https://t.me/eduwithn8n_bot', '_blank');
+        window.open(botUrl, '_blank');
       }
     }
   </script>

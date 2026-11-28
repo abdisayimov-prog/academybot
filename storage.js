@@ -68,9 +68,24 @@ function getConfig() {
     channel_username: normalizeChannelTarget(process.env.CHANNEL_USERNAME || fileCfg.channel_username || ''),
     google_sheet_url: (process.env.GOOGLE_SHEET_URL || fileCfg.google_sheet_url || DEFAULT_GOOGLE_SHEET_URL).trim(),
     enable_n8n_lead_webhook: process.env.ENABLE_N8N_LEAD_WEBHOOK === 'true' || !!fileCfg.enable_n8n_lead_webhook,
+    center_name: (process.env.CENTER_NAME || fileCfg.center_name || 'Apex Academy').trim(),
+    center_tagline: (process.env.CENTER_TAGLINE || fileCfg.center_tagline || 'Bilim va Kelajak Maskani').trim(),
+    center_address: (process.env.CENTER_ADDRESS || fileCfg.center_address || 'Qashqadaryo viloyati, Qarshi shahri').trim(),
+    center_phone: (process.env.CENTER_PHONE || fileCfg.center_phone || '+998 95 901 14 45').trim(),
+    admin_phone: (process.env.ADMIN_PHONE || fileCfg.admin_phone || '+998959011445').trim(),
+    admin_name: (process.env.ADMIN_NAME || fileCfg.admin_name || 'Administrator').trim(),
+    n8n_chat_webhook: (process.env.N8N_CHAT_WEBHOOK || fileCfg.n8n_chat_webhook || 'https://abdisayimov.app.n8n.cloud/webhook/apex-chat').trim(),
+    n8n_lead_webhook: (process.env.N8N_LEAD_WEBHOOK || fileCfg.n8n_lead_webhook || 'https://abdisayimov.app.n8n.cloud/webhook/apex-lead').trim(),
     last_payment_reminder_date: fileCfg.last_payment_reminder_date || '',
     last_director_report_month: fileCfg.last_director_report_month || ''
   };
+}
+
+function isAdminPhone(phone) {
+  const p = cleanPhone(phone);
+  const adminP = cleanPhone(getConfig().admin_phone);
+  if (!p || !adminP) return false;
+  return p === adminP || p.endsWith(adminP) || adminP.endsWith(p);
 }
 
 function saveConfig(updates = {}) {
@@ -84,8 +99,17 @@ function saveConfig(updates = {}) {
   try {
     fs.writeFileSync(CONFIG_PATH, JSON.stringify(merged, null, 2), 'utf8');
   } catch (e) {}
-  if (updates.channel_username !== undefined) {
-    pushStateToSheets('settings', { channel_username: merged.channel_username || '' });
+  const publicKeys = ['channel_username', 'center_name', 'center_tagline', 'center_address', 'center_phone', 'admin_phone', 'admin_name'];
+  if (publicKeys.some(k => updates[k] !== undefined)) {
+    pushStateToSheets('settings', {
+      channel_username: merged.channel_username || '',
+      center_name: merged.center_name || '',
+      center_tagline: merged.center_tagline || '',
+      center_address: merged.center_address || '',
+      center_phone: merged.center_phone || '',
+      admin_phone: merged.admin_phone || '',
+      admin_name: merged.admin_name || ''
+    });
   }
   return merged;
 }
@@ -207,14 +231,21 @@ async function syncAllFromSheets(force = false) {
           fs.writeFileSync(targetPath, JSON.stringify(data.state[key], null, 2), 'utf8');
         }
       }
-      if (data.state.settings && data.state.settings.channel_username) {
+      if (data.state.settings && typeof data.state.settings === 'object') {
         const cfg = getConfig();
-        if (!cfg.channel_username) {
-          let fileCfg = {};
-          if (fs.existsSync(CONFIG_PATH)) {
-            try { fileCfg = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8')); } catch (e) {}
+        let fileCfg = {};
+        if (fs.existsSync(CONFIG_PATH)) {
+          try { fileCfg = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8')); } catch (e) {}
+        }
+        let changed = false;
+        const syncableKeys = ['channel_username', 'center_name', 'center_tagline', 'center_address', 'center_phone', 'admin_phone', 'admin_name'];
+        for (const k of syncableKeys) {
+          if (data.state.settings[k] && !fileCfg[k]) {
+            fileCfg[k] = data.state.settings[k];
+            changed = true;
           }
-          fileCfg.channel_username = data.state.settings.channel_username;
+        }
+        if (changed) {
           fs.writeFileSync(CONFIG_PATH, JSON.stringify(fileCfg, null, 2), 'utf8');
         }
       }
@@ -279,6 +310,7 @@ module.exports = {
   getConfig,
   saveConfig,
   cleanPhone,
+  isAdminPhone,
   loadJSON,
   saveJSON,
   pushToSheets,

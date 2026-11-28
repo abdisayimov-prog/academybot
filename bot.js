@@ -150,7 +150,9 @@ function getAuthorizedUser(chatId) {
 
 // Savolni to'g'ridan-to'g'ri n8n apex-chat Webhookiga uzatish
 async function forwardToN8n(question, chatId, user = {}) {
-  const response = await fetch(N8N_CHAT_WEBHOOK, {
+  const cfg = storage.getConfig();
+  const chatWebhook = cfg.n8n_chat_webhook || N8N_CHAT_WEBHOOK;
+  const response = await fetch(chatWebhook, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -346,7 +348,7 @@ Siz taqdim etgan <b>${receipt.amount}</b> miqdoridagi to'lov cheki ma'muriyat to
 ✅ <b>To'lov holati:</b> TO'LANDI
 
 Darslaringizda omad tilaymiz! 🚀
-<i>— Apex Academy Ma'muriyati</i>
+<i>— ${(storage.getConfig().center_name || 'O\'quv Markazi')} Ma'muriyati</i>
           `;
           await sendMessage(studentChatId, studentAlert);
         }
@@ -417,9 +419,9 @@ Hurmatli <b>${receipt.studentName}</b>!
 Siz yuklagan to'lov chekida noaniqlik aniqlandi va ma'muriyat tomonidan qabul qilinmadi.
 
 Iltimos, haqiqiy to'lov skrinshotini (Click / Payme kvitansiyasini) ilovamiz orqali qaytadan yuklang yoki ma'muriyat bilan bog'laning:
-📞 <b>Telefon:</b> +998 95 901 14 45
+📞 <b>Telefon:</b> ${storage.getConfig().center_phone || '+998 95 901 14 45'}
 
-<i>— Apex Academy</i>
+<i>— ${storage.getConfig().center_name || 'O\'quv Markazi'}</i>
           `;
           await sendMessage(studentChatId, rejectAlert);
         }
@@ -455,10 +457,10 @@ Iltimos, haqiqiy to'lov skrinshotini (Click / Payme kvitansiyasini) ilovamiz orq
     const teachers = loadTeachers();
 
     const teacher = teachers.find(t => cleanPhone(t.phone) === phone);
-    const isAdmin = teacher && (teacher.role.toLowerCase().includes('admin') || phone.includes('959011445'));
+    const isAdmin = (teacher && teacher.role.toLowerCase().includes('admin')) || storage.isAdminPhone(phone);
 
     // Admin chatId ni saqlash
-    if (isAdmin || phone.includes('959011445')) {
+    if (isAdmin) {
       config.admin_chat_id = chatId;
       saveConfig();
       console.log(`👑 Bosh Admin aniqlandi: ${teacher?.name || firstName} (ChatID: ${chatId})`);
@@ -538,11 +540,12 @@ Siz uchun maxsus <b>Boshqaruv Paneli</b> tayyor. Quyidagi tugmani bosib, yangi l
         });
       } catch (e) {}
 
+      const cfgStudent = storage.getConfig();
       const studentBtnText = action === 'mock'
         ? '🎟 Mock Testga Yozilish (Chipta Olish)'
         : action === 'enroll'
           ? '📚 Kursga Yozilish (Ilovani Ochish)'
-          : '🚀 Apex Ilovani Ochish';
+          : '🚀 Ilovani Ochish';
 
       const studentMsg = action === 'mock'
         ? `Xush kelibsiz, <b>${firstName}</b>! 🎟\n\nTelefon raqamingiz tasdiqlandi. Mock imtihon smenasini tanlash va chipta olish uchun pastdagi tugmani bosing: 👇`
@@ -552,7 +555,7 @@ Siz uchun maxsus <b>Boshqaruv Paneli</b> tayyor. Quyidagi tugmani bosib, yangi l
 Xush kelibsiz, <b>${firstName}</b>! 🎓
 
 Telefon raqamingiz muvaffaqiyatli saqlandi.
-Endi siz <b>Apex Academy</b> ilovasi orqali barcha kurslar, narxlar, haftalik Mock imtihonlar va oylik to'lov chekini yuklash imkoniyatidan foydalanishingiz mumkin: 👇
+Endi siz <b>${cfgStudent.center_name}</b> ilovasi orqali barcha kurslar, narxlar, haftalik Mock imtihonlar va oylik to'lov chekini yuklash imkoniyatidan foydalanishingiz mumkin: 👇
       `;
 
       await sendMessage(chatId, studentMsg, {
@@ -612,7 +615,7 @@ Endi siz <b>Apex Academy</b> ilovasi orqali barcha kurslar, narxlar, haftalik Mo
     const welcomeText = `
 Assalomu alaykum, <b>${firstName}</b>! 🎓
 
-<b>Apex Academy</b> rasmiy tizimiga xush kelibsiz!
+<b>${storage.getConfig().center_name}</b> rasmiy tizimiga xush kelibsiz!
 
 ${actionIntro}
     `;

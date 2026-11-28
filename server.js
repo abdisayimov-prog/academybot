@@ -129,7 +129,7 @@ function notifyAdmin(text, replyMarkup = null) {
   if (!adminChatId) {
     const users = loadJSON(path.join(__dirname, 'users.json'), {});
     for (const p in users) {
-      if (p.includes('959011445') || (users[p].role && users[p].role.toLowerCase().includes('admin'))) {
+      if (storage.isAdminPhone(p) || (users[p].role && users[p].role.toLowerCase().includes('admin'))) {
         adminChatId = users[p].chatId;
         break;
       }
@@ -148,7 +148,7 @@ function notifyAdminPhoto(imageBuffer, caption, replyMarkup = null) {
   if (!adminChatId) {
     const users = loadJSON(path.join(__dirname, 'users.json'), {});
     for (const p in users) {
-      if (p.includes('959011445') || (users[p].role && users[p].role.toLowerCase().includes('admin'))) {
+      if (storage.isAdminPhone(p) || (users[p].role && users[p].role.toLowerCase().includes('admin'))) {
         adminChatId = users[p].chatId;
         break;
       }
@@ -371,9 +371,9 @@ async function sendPaymentReminders(force = false) {
 Assalomu alaykum, hurmatli <b>${st.name}</b>!
 <b>${st.groupName}</b> guruhi bo'yicha <b>${yearMonth}</b> oyi uchun to'lov hali tasdiqlanmagan.
 
-To'lovni amalga oshirgach, chek rasmini <b>Apex Ilova</b> → <i>Kabinet</i> bo'limidan yuborishingizni so'raymiz.
-📞 <b>Ma'muriyat:</b> +998 95 901 14 45
-<i>— Apex Academy</i>
+To'lovni amalga oshirgach, chek rasmini <b>${cfg.center_name}</b> ilovasi → <i>Kabinet</i> bo'limidan yuborishingizni so'raymiz.
+📞 <b>Ma'muriyat:</b> ${cfg.center_phone}
+<i>— ${cfg.center_name}</i>
     `.trim();
 
     const replyMarkup = cfg.web_app_url
@@ -404,7 +404,7 @@ async function sendDirectorMonthlyReport(force = false) {
 
 ${report.aiSummary}
 
-<i>Hisobot avtomatik ravishda Apex Academy tizimi tomonidan shakllantirildi.</i>
+<i>Hisobot avtomatik ravishda ${cfg.center_name} tizimi tomonidan shakllantirildi.</i>
   `.trim();
 
   const tgRes = await notifyAdmin(msg);
@@ -466,10 +466,10 @@ const server = http.createServer(async (req, res) => {
     if (!found && rawChatId) {
       const numChatId = Number(rawChatId);
       if (cfg.admin_chat_id && numChatId === Number(cfg.admin_chat_id)) {
-        found = teachers.find(t => t.role.toLowerCase().includes('admin') || cleanPhone(t.phone).includes('959011445')) || {
+        found = teachers.find(t => t.role.toLowerCase().includes('admin') || storage.isAdminPhone(t.phone)) || {
           id: 1,
-          name: "Sherzodbek",
-          phone: "+998959011445",
+          name: cfg.admin_name || "Administrator",
+          phone: cfg.admin_phone || "",
           role: "Bosh Administrator & Ustoz",
           assignedCourse: "Barcha kurslar",
           group: "Barcha guruhlar"
@@ -486,7 +486,7 @@ const server = http.createServer(async (req, res) => {
 
     res.writeHead(200, { 'Content-Type': 'application/json' });
     if (found) {
-      const isAdmin = found.role.toLowerCase().includes('admin') || cleanPhone(found.phone).includes('959011445') || (rawChatId && Number(rawChatId) === Number(cfg.admin_chat_id));
+      const isAdmin = found.role.toLowerCase().includes('admin') || storage.isAdminPhone(found.phone) || (rawChatId && Number(rawChatId) === Number(cfg.admin_chat_id));
       res.end(JSON.stringify({
         success: true,
         isTeacher: true,
@@ -514,7 +514,7 @@ const server = http.createServer(async (req, res) => {
     const currentTeacher = teachers.find(t => cleanPhone(t.phone) === phoneClean);
 
     let allGroups = loadJSON(GROUPS_PATH);
-    if (currentTeacher && !currentTeacher.role.toLowerCase().includes('admin') && !phoneClean.includes('959011445')) {
+    if (currentTeacher && !currentTeacher.role.toLowerCase().includes('admin') && !storage.isAdminPhone(rawPhone)) {
       allGroups = allGroups.filter(g => cleanPhone(g.teacherPhone) === phoneClean);
     }
 
@@ -652,7 +652,7 @@ const server = http.createServer(async (req, res) => {
 
     let leads = loadJSON(LEADS_PATH).reverse();
 
-    if (currentTeacher && !currentTeacher.role.toLowerCase().includes('admin') && !phoneClean.includes('959011445')) {
+    if (currentTeacher && !currentTeacher.role.toLowerCase().includes('admin') && !storage.isAdminPhone(rawPhone)) {
       const assigned = (currentTeacher.assignedCourse || '').toLowerCase();
       leads = leads.filter(l => {
         const leadCourse = (l.course || '').toLowerCase();
@@ -682,6 +682,7 @@ const server = http.createServer(async (req, res) => {
 
         // Darsga kelmagan (absent) o'quvchilar ota-onasiga (yoki o'quvchiga) Telegram xabarnoma (0 so'm, SMS siz!)
         if (record.absentStudents && Array.isArray(record.absentStudents)) {
+          const cfgAtt = getConfig();
           const users = loadJSON(path.join(__dirname, 'users.json'), {});
           for (const s of record.absentStudents) {
             const parentChatId = s.parentChatId || findStudentChatId(s.parentPhone, users);
@@ -697,8 +698,8 @@ const server = http.createServer(async (req, res) => {
 
 ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
 
-<i>Ma'lumot uchun markaz ma'muriyati bilan bog'lanishingiz mumkin: +998 95 901 14 45
-— Apex Academy</i>
+<i>Ma'lumot uchun markaz ma'muriyati bilan bog'lanishingiz mumkin: ${cfgAtt.center_phone}
+— ${cfgAtt.center_name}</i>
               `.trim();
               await sendTelegramMessage(targetChatId, alertMsg);
             }
@@ -850,10 +851,11 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
         saveJSON(receiptsFile, receipts, 'receipts');
 
         const targetChatId = receipt.chatId || findStudentChatId(receipt.studentPhone);
+        const cfgRec = getConfig();
         if (targetChatId) {
           const msg = isApproved
-            ? `✅ <b>To'lov chekingiz tasdiqlandi!</b>\n\nHurmatli <b>${receipt.studentName}</b>!\n<b>${receipt.amount}</b> (${receipt.course}) bo'yicha to'lovingiz tasdiqlandi.\n🏷 <b>Kvitansiya:</b> #${receipt.receiptId}\n\n<i>— Apex Academy</i>`
-            : `❌ <b>To'lov cheki rad etildi</b>\n\nHurmatli <b>${receipt.studentName}</b>, #${receipt.receiptId} raqamli to'lov chekingiz tasdiqlanmadi. Iltimos, skrinshotni qaytadan yuklang yoki ma'muriyat bilan bog'laning (+998 95 901 14 45).`;
+            ? `✅ <b>To'lov chekingiz tasdiqlandi!</b>\n\nHurmatli <b>${receipt.studentName}</b>!\n<b>${receipt.amount}</b> (${receipt.course}) bo'yicha to'lovingiz tasdiqlandi.\n🏷 <b>Kvitansiya:</b> #${receipt.receiptId}\n\n<i>— ${cfgRec.center_name}</i>`
+            : `❌ <b>To'lov cheki rad etildi</b>\n\nHurmatli <b>${receipt.studentName}</b>, #${receipt.receiptId} raqamli to'lov chekingiz tasdiqlanmadi. Iltimos, skrinshotni qaytadan yuklang yoki ma'muriyat bilan bog'laning (${cfgRec.center_phone}).`;
           await sendTelegramMessage(targetChatId, msg);
         }
 
@@ -927,6 +929,7 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
         // O'quvchining Telegram chatiga shaxsiy kirish chiptasini (biletini) yuborish
         let ticketSentToTelegram = false;
         if (resolvedChatId) {
+          const cfgMock = getConfig();
           const ticketMsg = `
 🎟 <b>RASMIY MOCK TEST CHIPTASI</b>
 
@@ -938,7 +941,7 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
 📞 <b>Telefon:</b> ${studentPhone}
 
 ✅ <i>Imtihonga kelganingizda ushbu bilet raqamini (yoki xabarni) administratorga ko'rsating!</i>
-<i>— Apex Academy</i>
+<i>— ${cfgMock.center_name}</i>
           `.trim();
           const tgRes = await sendTelegramMessage(resolvedChatId, ticketMsg);
           ticketSentToTelegram = !!(tgRes && tgRes.ok);
@@ -1161,11 +1164,12 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
     req.on('end', () => {
       try {
         const { course, teacher, days, time, price, discount, description } = JSON.parse(body);
+        const cfgSmm = getConfig();
 
         // Jozibali marketing post shabloni
         const lines = [
           `🔥 <b>DIQQAT, YANGI GURUH OCHILMOQDA!</b> 🚀\n`,
-          `<b>Apex Academy</b>da <b>${course || "O'quv kursi"}</b> bo'yicha qabul boshlandi!\n`
+          `<b>${cfgSmm.center_name}</b>da <b>${course || "O'quv kursi"}</b> bo'yicha qabul boshlandi!\n`
         ];
         if (description) lines.push(`📌 ${description}`);
         lines.push(`👨‍🏫 <b>Ustoz:</b> ${teacher || 'Malakali ustoz'}`);
@@ -1173,9 +1177,9 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
         if (time) lines.push(`⏰ <b>Vaqti:</b> ${time}`);
         if (price) lines.push(`💰 <b>Oylik to'lov:</b> ${price}`);
         if (discount) lines.push(`🎁 <b>Maxsus taklif:</b> ${discount}`);
-        lines.push(`\n📍 <b>Manzil:</b> Qarshi shahri | 📞 +998 95 901 14 45`);
+        lines.push(`\n📍 <b>Manzil:</b> ${cfgSmm.center_address} | 📞 ${cfgSmm.center_phone}`);
         lines.push(`⚡ <i>Birinchi sinov darsi — MUTLAQO BEPUL!</i>\n`);
-        lines.push(`👉 Bepul joy band qilish uchun quyidagi tugmani bosing:`);
+        lines.push(`👉 Joy band qilish uchun quyidagi tugmani bosing:`);
 
         const marketingPost = lines.join('\n');
 
@@ -1235,11 +1239,75 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
     return;
   }
 
-  // 14.1 Markaz sozlamalari (Telegram kanal): GET /api/settings va POST /api/settings/channel
+  // 14.1 Markaz sozlamalari (White-Label + Telegram kanal): GET /api/settings, POST /api/settings/channel, POST /api/settings/center
   if (req.method === 'GET' && pathname === '/api/settings') {
     const cfg = getConfig();
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ success: true, channel_username: cfg.channel_username || '' }));
+    res.end(JSON.stringify({
+      success: true,
+      channel_username: cfg.channel_username || '',
+      center_name: cfg.center_name,
+      center_tagline: cfg.center_tagline,
+      center_address: cfg.center_address,
+      center_phone: cfg.center_phone,
+      admin_name: cfg.admin_name,
+      bot_username: cfg.bot_username
+    }));
+    return;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/settings/center') {
+    let body = '';
+    req.on('data', chunk => body += chunk.toString());
+    req.on('end', () => {
+      try {
+        const data = JSON.parse(body);
+        const updates = {};
+        if (typeof data.center_name === 'string' && data.center_name.trim()) updates.center_name = data.center_name.trim();
+        if (typeof data.center_tagline === 'string' && data.center_tagline.trim()) updates.center_tagline = data.center_tagline.trim();
+        if (typeof data.center_address === 'string' && data.center_address.trim()) updates.center_address = data.center_address.trim();
+        if (typeof data.center_phone === 'string' && data.center_phone.trim()) updates.center_phone = data.center_phone.trim();
+        if (typeof data.channel_username === 'string') updates.channel_username = storage.normalizeChannelTarget(data.channel_username);
+        saveConfig(updates);
+        const cfg = getConfig();
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({
+          success: true,
+          channel_username: cfg.channel_username,
+          center_name: cfg.center_name,
+          center_tagline: cfg.center_tagline,
+          center_address: cfg.center_address,
+          center_phone: cfg.center_phone
+        }));
+      } catch (e) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, error: e.message }));
+      }
+    });
+    return;
+  }
+
+  // 14.1.1 AI Chat Proxy (n8n URL yashirin qolishi uchun): POST /api/ai-chat
+  if (req.method === 'POST' && pathname === '/api/ai-chat') {
+    let body = '';
+    req.on('data', chunk => body += chunk.toString());
+    req.on('end', async () => {
+      try {
+        const data = JSON.parse(body || '{}');
+        const cfgChat = getConfig();
+        const r = await fetch(cfgChat.n8n_chat_webhook, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
+        const raw = await r.text();
+        res.writeHead(r.status, { 'Content-Type': 'application/json' });
+        res.end(raw);
+      } catch (e) {
+        res.writeHead(502, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, error: e.message }));
+      }
+    });
     return;
   }
 
@@ -1421,13 +1489,14 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
         return ac && !ac.includes('barcha') && (courseLower.includes(ac) || ac.includes(courseLower));
       }) || teachers[0];
 
+      const cfgGrp = getConfig();
       const scheduleStr = matchedCourse?.schedule || preferredTime || 'Dush-Chor-Jum';
       targetGroup = {
         id: Date.now() + Math.floor(Math.random() * 100),
         name: `${courseTitle} (${preferredTime ? preferredTime.split('(')[0].trim() : 'Asosiy'})`,
         course: courseTitle,
-        teacherPhone: matchedTeacher?.phone || '+998959011445',
-        teacherName: matchedTeacher?.name || 'Sherzodbek',
+        teacherPhone: matchedTeacher?.phone || cfgGrp.admin_phone,
+        teacherName: matchedTeacher?.name || cfgGrp.admin_name,
         days: scheduleStr,
         time: preferredTime || scheduleStr,
         students: []
@@ -1511,9 +1580,9 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
         }
 
         // n8n apex-lead webhookiga faqat ruxsat etilganda yoki Sheets yozilmaganda yuborish (dublikat bo'lmasligi uchun)
-        if (!fromN8n && (cfgNow.enable_n8n_lead_webhook || !syncedDirectToSheet)) {
+        if (!fromN8n && (cfgNow.enable_n8n_lead_webhook || !syncedDirectToSheet) && cfgNow.n8n_lead_webhook) {
           try {
-            fetch('https://abdisayimov.app.n8n.cloud/webhook/apex-lead', {
+            fetch(cfgNow.n8n_lead_webhook, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
