@@ -398,8 +398,8 @@
           </div>
         </div>
 
-        <!-- Dashboard Sub-Tabs -->
-        <div class="grid grid-cols-3 sm:grid-cols-6 gap-1 p-1 bg-slate-900 rounded-2xl border border-white/5 text-center text-[10px]">
+        <!-- Dashboard Sub-Tabs (Har bir asosiy bo'lim alohida tugma va oyna) -->
+        <div class="grid grid-cols-3 gap-1.5 p-1.5 bg-slate-900 rounded-2xl border border-white/5 text-center text-[10px]">
           <button id="btnSubTabLeads" onclick="switchTeacherSubTab('leads')" class="py-2 rounded-xl font-bold bg-indigo-600 text-white shadow-sm">
             <i class="fa-solid fa-users block mb-0.5 text-xs"></i> Lidlar (<span id="leadsCountBadge">0</span>)
           </button>
@@ -409,6 +409,12 @@
           <button id="btnSubTabCourses" onclick="switchTeacherSubTab('courses')" class="py-2 rounded-xl font-bold text-slate-400 hover:text-white">
             <i class="fa-solid fa-graduation-cap block mb-0.5 text-xs text-indigo-400"></i> Kurslar
           </button>
+          <button id="btnSubTabMock" onclick="switchTeacherSubTab('mock')" class="py-2 rounded-xl font-bold text-slate-400 hover:text-white">
+            <i class="fa-solid fa-ticket block mb-0.5 text-xs text-purple-400"></i> Mock Test
+          </button>
+          <button id="btnSubTabPayments" onclick="switchTeacherSubTab('payments')" class="py-2 rounded-xl font-bold text-slate-400 hover:text-white">
+            <i class="fa-solid fa-wallet block mb-0.5 text-xs text-amber-400"></i> To'lovlar
+          </button>
           <button id="btnSubTabSMM" onclick="switchTeacherSubTab('smm')" class="py-2 rounded-xl font-bold text-slate-400 hover:text-white">
             <i class="fa-solid fa-bullhorn block mb-0.5 text-xs text-pink-400"></i> Auto-SMM
           </button>
@@ -416,7 +422,10 @@
             <i class="fa-solid fa-chart-line block mb-0.5 text-xs text-emerald-400"></i> Hisobot
           </button>
           <button id="btnSubTabTeachers" onclick="switchTeacherSubTab('teachers')" class="py-2 rounded-xl font-bold text-slate-400 hover:text-white">
-            <i class="fa-solid fa-user-plus block mb-0.5 text-xs"></i> Ustozlar
+            <i class="fa-solid fa-user-plus block mb-0.5 text-xs text-sky-400"></i> Ustozlar
+          </button>
+          <button id="btnSubTabSettings" onclick="switchTeacherSubTab('settings')" class="py-2 rounded-xl font-bold text-slate-400 hover:text-white">
+            <i class="fa-solid fa-gear block mb-0.5 text-xs text-slate-300"></i> Sozlamalar
           </button>
         </div>
 
@@ -537,23 +546,6 @@
             </form>
           </div>
 
-          <!-- Haftalik Mock Test Boshqaruvi Kartasi -->
-          <div class="glass-card rounded-2xl p-4 border border-purple-500/30">
-            <div class="flex items-center justify-between mb-2">
-              <h4 class="text-xs font-bold uppercase tracking-wider text-white flex items-center gap-1.5">
-                <i class="fa-solid fa-ticket text-purple-400"></i> Haftalik Mock Test Boshqaruvi
-              </h4>
-              <span id="adminMockStatusBadge" class="text-[10px] px-2.5 py-0.5 rounded-full font-bold bg-slate-800 text-slate-400 border border-slate-700">Yuklanmoqda...</span>
-            </div>
-            <p class="text-[11px] text-slate-400 mb-3 leading-relaxed">
-              Mock test faqat siz ochganingizdagina o'quvchilarga ko'rinadi. Yopiq holatda asosiy sahifada yashiringan bo'ladi.
-            </p>
-
-            <div id="mockAdminActionBox" class="space-y-2">
-              <!-- Dinamik ochish / yopish tugmalari -->
-            </div>
-          </div>
-
           <!-- Mavjud Kurslar Ro'yxati -->
           <div class="glass-card rounded-2xl p-4">
             <div class="flex items-center justify-between mb-3">
@@ -572,84 +564,30 @@
 
         </div>
 
-        <!-- SUB-VIEW 3: USTOZLAR VA MARKAZ SOZLAMALARI (ADMIN) -->
-        <div id="teacherManagementView" class="hidden space-y-3">
-
-          <!-- White-Label: Markaz Sozlamalari Kartasi -->
-          <div class="glass-card rounded-2xl p-4 border border-emerald-500/20 shadow-lg">
-            <h4 class="text-xs font-bold uppercase tracking-wider text-white mb-1 flex items-center gap-1.5">
-              <i class="fa-solid fa-building text-emerald-400"></i> Markaz Sozlamalari (White-Label)
-            </h4>
-            <p class="text-[11px] text-slate-400 mb-3 leading-relaxed">
-              Markaz nomi, shiori, manzili va aloqa raqamini kiriting — butun ilova va xabarnomalar avtomatik shu brendga moslanadi:
-            </p>
-            <form id="centerSettingsForm" onsubmit="saveCenterSettings(event)" class="space-y-2">
-              <div class="flex items-center gap-3 p-2.5 rounded-xl bg-slate-900/80 border border-white/10">
-                <div class="w-11 h-11 rounded-xl gradient-brand flex items-center justify-center text-white text-lg overflow-hidden flex-shrink-0">
-                  <img id="settingCenterLogoPreview" class="w-full h-full object-cover hidden" alt="Logo preview">
-                  <i id="settingCenterLogoFallback" class="fa-solid fa-graduation-cap"></i>
-                </div>
-                <div class="flex-1 min-w-0 space-y-1.5">
-                  <div class="flex items-center gap-1.5">
-                    <label for="settingCenterLogoFile" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-[11px] font-bold text-white cursor-pointer active:scale-95">
-                      <i class="fa-solid fa-image mr-1"></i> Logo Yuklash
-                    </label>
-                    <input type="file" id="settingCenterLogoFile" accept="image/*" onchange="handleCenterLogoSelect(event)" class="hidden">
-                    <button type="button" onclick="clearCenterLogo()" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-300 font-semibold">Standart</button>
-                  </div>
-                  <input type="text" id="settingCenterLogoUrl" placeholder="yoki rasm havolasi (https://...)" oninput="previewCenterLogoValue(this.value)" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[10px] text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-500">
-                </div>
+        <!-- SUB-VIEW: MOCK TEST BOSHQARUVI (ALOHIDA OYNA) -->
+        <div id="teacherMockView" class="hidden space-y-3">
+          <div class="glass-card rounded-2xl p-4 border border-purple-500/30">
+            <div class="flex items-center justify-between mb-2">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-white flex items-center gap-1.5">
+                <i class="fa-solid fa-ticket text-purple-400"></i> Haftalik Mock Test Boshqaruvi
+              </h4>
+              <div class="flex items-center gap-2">
+                <span id="adminMockStatusBadge" class="text-[10px] px-2.5 py-0.5 rounded-full font-bold bg-slate-800 text-slate-400 border border-slate-700">Yuklanmoqda...</span>
+                <button onclick="fetchMockSlots()" class="text-xs text-purple-300 hover:text-white"><i class="fa-solid fa-rotate-right"></i></button>
               </div>
-              <div class="grid grid-cols-2 gap-2">
-                <input type="text" id="settingCenterName" required placeholder="Markaz nomi" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
-                <input type="text" id="settingCenterTagline" placeholder="Shior (masalan: Bilim Maskani)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
-              </div>
-              <input type="text" id="settingCenterAddress" placeholder="Manzil (shahar, ko'cha)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
-              <div class="grid grid-cols-2 gap-2">
-                <input type="tel" id="settingCenterPhone" placeholder="+998 90 123 45 67" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
-                <input type="text" id="settingCenterChannel" placeholder="@kanal_username" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
-              </div>
-              <button type="submit" id="btnSaveCenterSettings" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md active:scale-95 flex items-center justify-center gap-1.5">
-                <i class="fa-solid fa-floppy-disk"></i> Markaz Ma'lumotlarini Saqlash
-              </button>
-            </form>
-          </div>
-
-          <!-- White-Label: Markaz To'lov Kartasi (Admin boshqaruvi) -->
-          <div class="glass-card rounded-2xl p-4 border border-amber-500/20 shadow-lg">
-            <h4 class="text-xs font-bold uppercase tracking-wider text-white mb-1 flex items-center gap-1.5">
-              <i class="fa-solid fa-credit-card text-amber-400"></i> Markaz To'lov Kartasi
-            </h4>
-            <p class="text-[11px] text-slate-400 mb-3 leading-relaxed">
-              Bu yerga kiritilgan karta barcha o'quvchilarning "Kurs To'lovi" bo'limida ko'rinadi.
-            </p>
-
-            <!-- Saqlangan karta ko'rinishi + Kartani Almashtirish tugmasi -->
-            <div id="adminCardSavedView" class="hidden space-y-2.5">
-              <div class="p-3.5 rounded-2xl bg-gradient-to-br from-slate-800 via-slate-900 to-amber-950/30 border border-amber-500/30">
-                <div class="text-[10px] uppercase tracking-wider text-amber-300 font-bold mb-1">Faol To'lov Kartasi</div>
-                <div id="adminSavedCardNumber" class="text-sm font-black font-mono text-white tracking-wider">8600 ••••</div>
-                <div id="adminSavedCardHolder" class="text-[11px] text-slate-300 mt-1">Karta egasi</div>
-              </div>
-              <button type="button" onclick="toggleAdminCardEditor(true)" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 font-bold text-xs border border-amber-500/30 active:scale-95 flex items-center justify-center gap-1.5">
-                <i class="fa-solid fa-rotate"></i> Kartani Almashtirish
-              </button>
             </div>
+            <p class="text-[11px] text-slate-400 mb-3 leading-relaxed">
+              Mock test faqat siz ochganingizdagina o'quvchilarga ko'rinadi. Ro'yxatdan o'tgan talabalar va chiptalari shu oynadan ko'rinadi.
+            </p>
 
-            <!-- Karta qo'shish / almashtirish formasi -->
-            <form id="adminCardEditForm" onsubmit="saveCenterCard(event)" class="space-y-2">
-              <input type="text" id="adminCardNumberInput" required placeholder="Karta raqami (masalan: 8600 0000 0000 0000)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:border-amber-500">
-              <input type="text" id="adminCardHolderInput" required placeholder="Karta egasi / Bank (masalan: ALI VALIYEV • Uzcard)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500">
-              <div class="flex gap-2">
-                <button type="submit" id="btnSaveCenterCard" class="flex-1 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs shadow-md active:scale-95 flex items-center justify-center gap-1.5">
-                  <i class="fa-solid fa-plus-circle"></i> <span id="btnSaveCenterCardLabel">Karta Qo'shish</span>
-                </button>
-                <button type="button" id="btnCancelCardEdit" onclick="toggleAdminCardEditor(false)" class="hidden px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs">
-                  Bekor
-                </button>
-              </div>
-            </form>
+            <div id="mockAdminActionBox" class="space-y-2">
+              <!-- Dinamik ochish / yopish tugmalari va talabalar ro'yxati -->
+            </div>
           </div>
+        </div>
+
+        <!-- SUB-VIEW 3: USTOZLARNI BOSHQARISH (ADMIN) -->
+        <div id="teacherManagementView" class="hidden space-y-3">
 
           <!-- Yangi o'qituvchi qo'shish kartasi -->
           <div class="glass-card rounded-2xl p-4 border border-indigo-500/20 shadow-lg">
@@ -827,14 +765,25 @@
             <div id="repAiSummary" class="text-xs text-slate-300 leading-relaxed whitespace-pre-line mb-3">
               Yuklanmoqda...
             </div>
-            <div class="grid grid-cols-2 gap-2 pt-2 border-t border-white/10">
-              <button onclick="sendDirectorReportToTelegram()" id="btnSendDirectorTg" class="py-2 px-2.5 rounded-xl bg-indigo-600/80 hover:bg-indigo-600 text-white font-bold text-[11px] active:scale-95 flex items-center justify-center gap-1.5">
-                <i class="fa-brands fa-telegram"></i> Hisobotni Yuborish
-              </button>
-              <button onclick="sendPaymentRemindersNow()" id="btnSendPaymentRem" class="py-2 px-2.5 rounded-xl bg-amber-600/80 hover:bg-amber-600 text-white font-bold text-[11px] active:scale-95 flex items-center justify-center gap-1.5">
-                <i class="fa-solid fa-bell"></i> To'lov Eslatmasi
+            <div class="pt-2 border-t border-white/10">
+              <button onclick="sendDirectorReportToTelegram()" id="btnSendDirectorTg" class="w-full py-2.5 px-3 rounded-xl bg-indigo-600/80 hover:bg-indigo-600 text-white font-bold text-xs active:scale-95 flex items-center justify-center gap-1.5">
+                <i class="fa-brands fa-telegram"></i> Hisobotni Telegramga Yuborish
               </button>
             </div>
+          </div>
+        </div>
+
+        <!-- SUB-VIEW: TO'LOVLAR NAZORATI (ALOHIDA OYNA) -->
+        <div id="teacherPaymentsView" class="hidden space-y-3">
+          <!-- To'lov Eslatmasi -->
+          <div class="glass-card rounded-2xl p-3.5 border border-amber-500/20 flex items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-bold text-white">Avtomatik Oylik Eslatma</div>
+              <div class="text-[10px] text-slate-400">To'lamaganlarga Telegram orqali xabar yuborish</div>
+            </div>
+            <button onclick="sendPaymentRemindersNow()" id="btnSendPaymentRem" class="py-2 px-3 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-[11px] active:scale-95 flex items-center gap-1.5 flex-shrink-0">
+              <i class="fa-solid fa-bell"></i> To'lov Eslatmasi
+            </button>
           </div>
 
           <!-- O'quvchilar va To'lovlar Holati (To'lagan / To'lamagan nazorati) -->
@@ -873,6 +822,85 @@
             <div id="adminReceiptsList" class="space-y-2.5">
               <div class="text-xs text-slate-400 text-center py-2">Yuklanmoqda...</div>
             </div>
+          </div>
+        </div>
+
+        <!-- SUB-VIEW: MARKAZ SOZLAMALARI VA KARTA (ALOHIDA OYNA - ADMIN) -->
+        <div id="teacherSettingsView" class="hidden space-y-3">
+          <!-- White-Label: Markaz Sozlamalari Kartasi -->
+          <div class="glass-card rounded-2xl p-4 border border-emerald-500/20 shadow-lg">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-white mb-1 flex items-center gap-1.5">
+              <i class="fa-solid fa-building text-emerald-400"></i> Markaz Sozlamalari (White-Label)
+            </h4>
+            <p class="text-[11px] text-slate-400 mb-3 leading-relaxed">
+              Markaz nomi, logosini, manzilini va aloqa raqamini kiriting — butun ilova va xabarnomalar avtomatik shu brendga moslanadi:
+            </p>
+            <form id="centerSettingsForm" onsubmit="saveCenterSettings(event)" class="space-y-2">
+              <div class="flex items-center gap-3 p-2.5 rounded-xl bg-slate-900/80 border border-white/10">
+                <div class="w-11 h-11 rounded-xl gradient-brand flex items-center justify-center text-white text-lg overflow-hidden flex-shrink-0">
+                  <img id="settingCenterLogoPreview" class="w-full h-full object-cover hidden" alt="Logo preview">
+                  <i id="settingCenterLogoFallback" class="fa-solid fa-graduation-cap"></i>
+                </div>
+                <div class="flex-1 min-w-0 space-y-1.5">
+                  <div class="flex items-center gap-1.5">
+                    <label for="settingCenterLogoFile" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-[11px] font-bold text-white cursor-pointer active:scale-95">
+                      <i class="fa-solid fa-image mr-1"></i> Logo Yuklash
+                    </label>
+                    <input type="file" id="settingCenterLogoFile" accept="image/*" onchange="handleCenterLogoSelect(event)" class="hidden">
+                    <button type="button" onclick="clearCenterLogo()" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-300 font-semibold">Standart</button>
+                  </div>
+                  <input type="text" id="settingCenterLogoUrl" placeholder="yoki rasm havolasi (https://...)" oninput="previewCenterLogoValue(this.value)" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[10px] text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <input type="text" id="settingCenterName" required placeholder="Markaz nomi" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+                <input type="text" id="settingCenterTagline" placeholder="Shior (masalan: Bilim Maskani)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+              </div>
+              <input type="text" id="settingCenterAddress" placeholder="Manzil (shahar, ko'cha)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+              <div class="grid grid-cols-2 gap-2">
+                <input type="tel" id="settingCenterPhone" placeholder="+998 90 123 45 67" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+                <input type="text" id="settingCenterChannel" placeholder="@kanal_username" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+              </div>
+              <button type="submit" id="btnSaveCenterSettings" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md active:scale-95 flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-floppy-disk"></i> Markaz Ma'lumotlarini Saqlash
+              </button>
+            </form>
+          </div>
+
+          <!-- White-Label: Markaz To'lov Kartasi (Admin boshqaruvi) -->
+          <div class="glass-card rounded-2xl p-4 border border-amber-500/20 shadow-lg">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-white mb-1 flex items-center gap-1.5">
+              <i class="fa-solid fa-credit-card text-amber-400"></i> Markaz To'lov Kartasi
+            </h4>
+            <p class="text-[11px] text-slate-400 mb-3 leading-relaxed">
+              Bu yerga kiritilgan karta barcha o'quvchilarning "Kurs To'lovi" bo'limida ko'rinadi.
+            </p>
+
+            <!-- Saqlangan karta ko'rinishi + Kartani Almashtirish tugmasi -->
+            <div id="adminCardSavedView" class="hidden space-y-2.5">
+              <div class="p-3.5 rounded-2xl bg-gradient-to-br from-slate-800 via-slate-900 to-amber-950/30 border border-amber-500/30">
+                <div class="text-[10px] uppercase tracking-wider text-amber-300 font-bold mb-1">Faol To'lov Kartasi</div>
+                <div id="adminSavedCardNumber" class="text-sm font-black font-mono text-white tracking-wider">8600 ••••</div>
+                <div id="adminSavedCardHolder" class="text-[11px] text-slate-300 mt-1">Karta egasi</div>
+              </div>
+              <button type="button" onclick="toggleAdminCardEditor(true)" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 font-bold text-xs border border-amber-500/30 active:scale-95 flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-rotate"></i> Kartani Almashtirish
+              </button>
+            </div>
+
+            <!-- Karta qo'shish / almashtirish formasi -->
+            <form id="adminCardEditForm" onsubmit="saveCenterCard(event)" class="space-y-2">
+              <input type="text" id="adminCardNumberInput" required placeholder="Karta raqami (masalan: 8600 0000 0000 0000)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:border-amber-500">
+              <input type="text" id="adminCardHolderInput" required placeholder="Karta egasi / Bank (masalan: ALI VALIYEV • Uzcard)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500">
+              <div class="flex gap-2">
+                <button type="submit" id="btnSaveCenterCard" class="flex-1 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs shadow-md active:scale-95 flex items-center justify-center gap-1.5">
+                  <i class="fa-solid fa-plus-circle"></i> <span id="btnSaveCenterCardLabel">Karta Qo'shish</span>
+                </button>
+                <button type="button" id="btnCancelCardEdit" onclick="toggleAdminCardEditor(false)" class="hidden px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs">
+                  Bekor
+                </button>
+              </div>
+            </form>
           </div>
         </div>
 
@@ -1594,13 +1622,14 @@
         filterTeacherCoursesOnly(courseName);
       }
 
-      // Bosh admin bo'lmasa "Ustozlar" boshqaruvini yashirish, admin bo'lsa ko'rsatish
+      // Bosh admin bo'lmasa "Ustozlar" va "Sozlamalar" boshqaruvini yashirish, admin bo'lsa ko'rsatish
       const btnTeachers = document.getElementById('btnSubTabTeachers');
-      if (isAdmin) {
-        btnTeachers.classList.remove('hidden');
-      } else {
-        btnTeachers.classList.add('hidden');
-      }
+      const btnSettings = document.getElementById('btnSubTabSettings');
+      [btnTeachers, btnSettings].forEach(b => {
+        if (!b) return;
+        if (isAdmin) b.classList.remove('hidden');
+        else b.classList.add('hidden');
+      });
 
       // To'g'ridan-to'g'ri Ustoz Dashboardiga o'tkazish
       switchCabinetRole('teacher');
@@ -1729,54 +1758,32 @@
 
     function switchTeacherSubTab(tab) {
       if (tg?.HapticFeedback) tg.HapticFeedback.selectionChanged();
-      const btnLeads = document.getElementById('btnSubTabLeads');
-      const btnAttend = document.getElementById('btnSubTabAttend');
-      const btnSMM = document.getElementById('btnSubTabSMM');
-      const btnDirector = document.getElementById('btnSubTabDirector');
-      const btnTeachers = document.getElementById('btnSubTabTeachers');
-      const btnCourses = document.getElementById('btnSubTabCourses');
+      const subTabs = {
+        leads: { btn: 'btnSubTabLeads', view: 'teacherLeadsView', onOpen: fetchTeacherLeads },
+        attend: { btn: 'btnSubTabAttend', view: 'teacherAttendView', onOpen: fetchTeacherGroups },
+        courses: { btn: 'btnSubTabCourses', view: 'teacherCoursesView', onOpen: fetchCourses },
+        mock: { btn: 'btnSubTabMock', view: 'teacherMockView', onOpen: fetchMockSlots },
+        payments: { btn: 'btnSubTabPayments', view: 'teacherPaymentsView', onOpen: () => { fetchAdminStudentsPayments(); fetchAdminReceipts(); } },
+        smm: { btn: 'btnSubTabSMM', view: 'teacherSMMView', onOpen: () => { loadChannelSetting(); renderSmmCourseOptions(true); } },
+        director: { btn: 'btnSubTabDirector', view: 'teacherDirectorView', onOpen: fetchDirectorReport },
+        teachers: { btn: 'btnSubTabTeachers', view: 'teacherManagementView', onOpen: fetchTeachersList },
+        settings: { btn: 'btnSubTabSettings', view: 'teacherSettingsView', onOpen: loadCenterSettings }
+      };
 
-      const viewLeads = document.getElementById('teacherLeadsView');
-      const viewAttend = document.getElementById('teacherAttendView');
-      const viewCourses = document.getElementById('teacherCoursesView');
-      const viewSMM = document.getElementById('teacherSMMView');
-      const viewDirector = document.getElementById('teacherDirectorView');
-      const viewTeachers = document.getElementById('teacherManagementView');
-
-      [btnLeads, btnAttend, btnCourses, btnSMM, btnDirector, btnTeachers].forEach(b => {
-        if (b) b.className = 'py-2 rounded-xl text-slate-400 hover:text-white';
-      });
-      [viewLeads, viewAttend, viewCourses, viewSMM, viewDirector, viewTeachers].forEach(v => {
-        if (v) v.classList.add('hidden');
+      Object.values(subTabs).forEach(({ btn, view }) => {
+        const bEl = document.getElementById(btn);
+        const vEl = document.getElementById(view);
+        if (bEl) bEl.className = 'py-2 rounded-xl font-bold text-slate-400 hover:text-white';
+        if (vEl) vEl.classList.add('hidden');
       });
 
-      if (tab === 'leads') {
-        btnLeads.className = 'py-2 rounded-xl font-bold bg-indigo-600 text-white shadow-sm';
-        viewLeads.classList.remove('hidden');
-        fetchTeacherLeads();
-      } else if (tab === 'attend') {
-        btnAttend.className = 'py-2 rounded-xl font-bold bg-indigo-600 text-white shadow-sm';
-        viewAttend.classList.remove('hidden');
-        fetchTeacherGroups();
-      } else if (tab === 'courses') {
-        if (btnCourses) btnCourses.className = 'py-2 rounded-xl font-bold bg-indigo-600 text-white shadow-sm';
-        if (viewCourses) viewCourses.classList.remove('hidden');
-        fetchCourses();
-        fetchMockSlots();
-      } else if (tab === 'smm') {
-        btnSMM.className = 'py-2 rounded-xl font-bold bg-indigo-600 text-white shadow-sm';
-        viewSMM.classList.remove('hidden');
-        loadChannelSetting();
-        renderSmmCourseOptions(true);
-      } else if (tab === 'director') {
-        btnDirector.className = 'py-2 rounded-xl font-bold bg-indigo-600 text-white shadow-sm';
-        viewDirector.classList.remove('hidden');
-        fetchDirectorReport();
-      } else if (tab === 'teachers') {
-        btnTeachers.className = 'py-2 rounded-xl font-bold bg-indigo-600 text-white shadow-sm';
-        viewTeachers.classList.remove('hidden');
-        fetchTeachersList();
-      }
+      const active = subTabs[tab];
+      if (!active) return;
+      const activeBtn = document.getElementById(active.btn);
+      const activeView = document.getElementById(active.view);
+      if (activeBtn) activeBtn.className = 'py-2 rounded-xl font-bold bg-indigo-600 text-white shadow-sm';
+      if (activeView) activeView.classList.remove('hidden');
+      if (active.onOpen) active.onOpen();
     }
 
     // Fetch live leads for Teacher Admin Panel (Filtered by Teacher's Course)
