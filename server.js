@@ -1251,6 +1251,8 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
       center_address: cfg.center_address,
       center_phone: cfg.center_phone,
       center_logo: cfg.center_logo || '',
+      center_card_number: cfg.center_card_number || '',
+      center_card_holder: cfg.center_card_holder || '',
       admin_name: cfg.admin_name,
       bot_username: cfg.bot_username
     }));
@@ -1269,6 +1271,8 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
         if (typeof data.center_address === 'string' && data.center_address.trim()) updates.center_address = data.center_address.trim();
         if (typeof data.center_phone === 'string' && data.center_phone.trim()) updates.center_phone = data.center_phone.trim();
         if (typeof data.channel_username === 'string') updates.channel_username = storage.normalizeChannelTarget(data.channel_username);
+        if (typeof data.center_card_number === 'string') updates.center_card_number = data.center_card_number.trim();
+        if (typeof data.center_card_holder === 'string') updates.center_card_holder = data.center_card_holder.trim();
         if (typeof data.center_logo === 'string') {
           const logoVal = data.center_logo.trim();
           if (logoVal.length > 42000) {
@@ -1288,7 +1292,9 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
           center_tagline: cfg.center_tagline,
           center_address: cfg.center_address,
           center_phone: cfg.center_phone,
-          center_logo: cfg.center_logo || ''
+          center_logo: cfg.center_logo || '',
+          center_card_number: cfg.center_card_number || '',
+          center_card_holder: cfg.center_card_holder || ''
         }));
       } catch (e) {
         res.writeHead(400, { 'Content-Type': 'application/json' });
@@ -1385,6 +1391,7 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
     const total = presentCount + absentCount;
     const rate = total > 0 ? Math.round((presentCount / total) * 100) : 0;
 
+    const { yearMonth } = getTashkentNow();
     const receipts = loadJSON(path.join(__dirname, 'receipts.json'), []);
     const myReceipts = receipts.filter(r => {
       const rp = cleanPhone(r.studentPhone);
@@ -1392,11 +1399,18 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
       if (phoneClean && rp && (rp === phoneClean || rp.endsWith(phoneClean) || phoneClean.endsWith(rp))) return true;
       return false;
     });
-    const latestReceipt = myReceipts.length > 0 ? myReceipts[myReceipts.length - 1] : null;
+    // Oylik to'lov har oyda yangilanadi: faqat joriy oy (YYYY-MM) cheklarini tekshiramiz
+    const thisMonthReceipts = myReceipts.filter(r => {
+      const stamp = String(r.approvedAt || r.createdAt || r.submittedAt || r.date || '');
+      return stamp.startsWith(yearMonth);
+    });
+    const approvedThisMonth = thisMonthReceipts.find(r => r.status === 'Tasdiqlandi');
+    const latestReceipt = approvedThisMonth || (thisMonthReceipts.length > 0 ? thisMonthReceipts[thisMonthReceipts.length - 1] : null);
 
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({
       success: true,
+      yearMonth,
       attendance: {
         total,
         presentCount,

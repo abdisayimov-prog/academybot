@@ -73,6 +73,8 @@ function getConfig() {
     center_address: (process.env.CENTER_ADDRESS || fileCfg.center_address || 'Qashqadaryo viloyati, Qarshi shahri').trim(),
     center_phone: (process.env.CENTER_PHONE || fileCfg.center_phone || '+998 95 901 14 45').trim(),
     center_logo: (process.env.CENTER_LOGO || fileCfg.center_logo || '').trim(),
+    center_card_number: (process.env.CENTER_CARD_NUMBER || fileCfg.center_card_number || '').trim(),
+    center_card_holder: (process.env.CENTER_CARD_HOLDER || fileCfg.center_card_holder || '').trim(),
     admin_phone: (process.env.ADMIN_PHONE || fileCfg.admin_phone || '+998959011445').trim(),
     admin_name: (process.env.ADMIN_NAME || fileCfg.admin_name || 'Administrator').trim(),
     n8n_chat_webhook: (process.env.N8N_CHAT_WEBHOOK || fileCfg.n8n_chat_webhook || 'https://abdisayimov.app.n8n.cloud/webhook/apex-chat').trim(),
@@ -100,7 +102,7 @@ function saveConfig(updates = {}) {
   try {
     fs.writeFileSync(CONFIG_PATH, JSON.stringify(merged, null, 2), 'utf8');
   } catch (e) {}
-  const publicKeys = ['channel_username', 'center_name', 'center_tagline', 'center_address', 'center_phone', 'center_logo', 'admin_phone', 'admin_name'];
+  const publicKeys = ['channel_username', 'center_name', 'center_tagline', 'center_address', 'center_phone', 'center_logo', 'center_card_number', 'center_card_holder', 'admin_phone', 'admin_name'];
   if (publicKeys.some(k => updates[k] !== undefined)) {
     pushStateToSheets('settings', {
       channel_username: merged.channel_username || '',
@@ -109,6 +111,8 @@ function saveConfig(updates = {}) {
       center_address: merged.center_address || '',
       center_phone: merged.center_phone || '',
       center_logo: merged.center_logo || '',
+      center_card_number: merged.center_card_number || '',
+      center_card_holder: merged.center_card_holder || '',
       admin_phone: merged.admin_phone || '',
       admin_name: merged.admin_name || ''
     });
@@ -240,7 +244,7 @@ async function syncAllFromSheets(force = false) {
           try { fileCfg = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8')); } catch (e) {}
         }
         let changed = false;
-        const syncableKeys = ['channel_username', 'center_name', 'center_tagline', 'center_address', 'center_phone', 'center_logo', 'admin_phone', 'admin_name'];
+        const syncableKeys = ['channel_username', 'center_name', 'center_tagline', 'center_address', 'center_phone', 'center_logo', 'center_card_number', 'center_card_holder', 'admin_phone', 'admin_name'];
         for (const k of syncableKeys) {
           if (data.state.settings[k] && !fileCfg[k]) {
             fileCfg[k] = data.state.settings[k];

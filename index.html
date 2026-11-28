@@ -347,26 +347,18 @@
             <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">
               <i class="fa-solid fa-wallet text-amber-400 mr-1.5"></i> Kurs To'lovi
             </h4>
-            <span class="text-xs font-bold text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded-md">
-              Faol
+            <span id="studentPaymentMonthBadge" class="text-xs font-bold text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded-md">
+              Oylik to'lov
             </span>
           </div>
 
-          <div class="p-3 rounded-xl bg-slate-900/80 border border-white/5 mb-3 flex justify-between items-center">
-            <span class="text-xs text-slate-400">To'lov shakli:</span>
-            <span class="text-xs font-bold text-white">Click, Payme yoki Chek</span>
+          <div id="studentCenterCardBox" class="p-3.5 rounded-2xl bg-gradient-to-br from-slate-800 via-slate-900 to-indigo-950/60 border border-indigo-500/20 mb-3">
+            <div class="text-[11px] text-slate-400 text-center py-1">
+              Markaz to'lov kartasi yuklanmoqda...
+            </div>
           </div>
 
-          <div class="grid grid-cols-2 gap-2.5">
-            <button onclick="handlePayment('Click')" class="py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-500 font-bold text-xs text-white flex items-center justify-center gap-2 active:scale-95 shadow-md">
-              <i class="fa-solid fa-bolt text-yellow-300"></i> Click
-            </button>
-            <button onclick="handlePayment('Payme')" class="py-2.5 px-3 rounded-xl bg-teal-600 hover:bg-teal-500 font-bold text-xs text-white flex items-center justify-center gap-2 active:scale-95 shadow-md">
-              <i class="fa-solid fa-credit-card"></i> Payme
-            </button>
-          </div>
-
-          <button onclick="openReceiptModal()" class="w-full mt-2.5 py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 font-bold text-xs text-white flex items-center justify-center gap-2 active:scale-95 shadow-md border border-emerald-500/30">
+          <button onclick="openReceiptModal()" class="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 font-bold text-xs text-white flex items-center justify-center gap-2 active:scale-95 shadow-md border border-emerald-500/30">
             <i class="fa-solid fa-receipt"></i> To'lov Chekini Yuklash (Kvitansiya)
           </button>
           <div id="receiptStatusBadge" class="hidden mt-2 p-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-center text-xs text-amber-300 font-bold">
@@ -620,6 +612,42 @@
               <button type="submit" id="btnSaveCenterSettings" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md active:scale-95 flex items-center justify-center gap-1.5">
                 <i class="fa-solid fa-floppy-disk"></i> Markaz Ma'lumotlarini Saqlash
               </button>
+            </form>
+          </div>
+
+          <!-- White-Label: Markaz To'lov Kartasi (Admin boshqaruvi) -->
+          <div class="glass-card rounded-2xl p-4 border border-amber-500/20 shadow-lg">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-white mb-1 flex items-center gap-1.5">
+              <i class="fa-solid fa-credit-card text-amber-400"></i> Markaz To'lov Kartasi
+            </h4>
+            <p class="text-[11px] text-slate-400 mb-3 leading-relaxed">
+              Bu yerga kiritilgan karta barcha o'quvchilarning "Kurs To'lovi" bo'limida ko'rinadi.
+            </p>
+
+            <!-- Saqlangan karta ko'rinishi + Kartani Almashtirish tugmasi -->
+            <div id="adminCardSavedView" class="hidden space-y-2.5">
+              <div class="p-3.5 rounded-2xl bg-gradient-to-br from-slate-800 via-slate-900 to-amber-950/30 border border-amber-500/30">
+                <div class="text-[10px] uppercase tracking-wider text-amber-300 font-bold mb-1">Faol To'lov Kartasi</div>
+                <div id="adminSavedCardNumber" class="text-sm font-black font-mono text-white tracking-wider">8600 ••••</div>
+                <div id="adminSavedCardHolder" class="text-[11px] text-slate-300 mt-1">Karta egasi</div>
+              </div>
+              <button type="button" onclick="toggleAdminCardEditor(true)" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 font-bold text-xs border border-amber-500/30 active:scale-95 flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-rotate"></i> Kartani Almashtirish
+              </button>
+            </div>
+
+            <!-- Karta qo'shish / almashtirish formasi -->
+            <form id="adminCardEditForm" onsubmit="saveCenterCard(event)" class="space-y-2">
+              <input type="text" id="adminCardNumberInput" required placeholder="Karta raqami (masalan: 8600 0000 0000 0000)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:border-amber-500">
+              <input type="text" id="adminCardHolderInput" required placeholder="Karta egasi / Bank (masalan: ALI VALIYEV • Uzcard)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500">
+              <div class="flex gap-2">
+                <button type="submit" id="btnSaveCenterCard" class="flex-1 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs shadow-md active:scale-95 flex items-center justify-center gap-1.5">
+                  <i class="fa-solid fa-plus-circle"></i> <span id="btnSaveCenterCardLabel">Karta Qo'shish</span>
+                </button>
+                <button type="button" id="btnCancelCardEdit" onclick="toggleAdminCardEditor(false)" class="hidden px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs">
+                  Bekor
+                </button>
+              </div>
             </form>
           </div>
 
@@ -1312,11 +1340,14 @@
       const cAddr = centerSettings.center_address || '';
       const cPhone = centerSettings.center_phone || '';
       const cLogo = centerSettings.center_logo || '';
+      const cCardNum = centerSettings.center_card_number || '';
+      const cCardHolder = centerSettings.center_card_holder || '';
       pendingCenterLogoData = cLogo;
 
       document.title = `${cName} | Telegram Mini App`;
       renderLogoSlot('centerLogoImg', 'centerLogoFallback', cLogo);
       renderLogoSlot('settingCenterLogoPreview', 'settingCenterLogoFallback', cLogo);
+      renderCenterCardUI(cCardNum, cCardHolder);
 
       const brandEl = document.getElementById('centerBrandTitle');
       if (brandEl) brandEl.textContent = cName;
@@ -1345,6 +1376,111 @@
       if (sPhoneIn) sPhoneIn.value = cPhone;
       if (sChanIn) sChanIn.value = centerSettings.channel_username || '';
       if (sLogoUrlIn) sLogoUrlIn.value = cLogo && !cLogo.startsWith('data:') ? cLogo : (cLogo ? 'Saqlangan logo rasmi' : '');
+    }
+
+    function renderCenterCardUI(cardNum, cardHolder) {
+      const studentBox = document.getElementById('studentCenterCardBox');
+      if (studentBox) {
+        if (cardNum) {
+          studentBox.innerHTML = `
+            <div class="flex items-start justify-between gap-2 mb-2">
+              <div>
+                <div class="text-[10px] uppercase tracking-wider text-indigo-300 font-bold">O'quv Markazi Kartasi</div>
+                <div class="text-sm font-black font-mono text-white tracking-wider mt-0.5">${cardNum}</div>
+              </div>
+              <button type="button" onclick="copyCenterCard()" class="px-2.5 py-1.5 rounded-lg bg-indigo-600/80 hover:bg-indigo-600 text-white text-[11px] font-bold active:scale-95 flex items-center gap-1 flex-shrink-0">
+                <i class="fa-regular fa-copy"></i> Nusxalash
+              </button>
+            </div>
+            <div class="text-[11px] text-slate-300 flex items-center justify-between pt-2 border-t border-white/10">
+              <span><i class="fa-solid fa-user text-amber-400 mr-1"></i> ${cardHolder || centerSettings.center_name}</span>
+              <span class="text-[10px] text-emerald-300">O'tkazib chek yuklang</span>
+            </div>
+          `;
+        } else {
+          studentBox.innerHTML = `
+            <div class="text-xs text-slate-300 text-center py-1">
+              💳 To'lov kartasi hali kiritilmagan.<br>
+              <span class="text-[10px] text-slate-400">Karta ma'lumotini olish uchun ma'muriyat (${centerSettings.center_phone || ''}) bilan bog'laning.</span>
+            </div>
+          `;
+        }
+      }
+
+      const savedView = document.getElementById('adminCardSavedView');
+      const editForm = document.getElementById('adminCardEditForm');
+      const savedNumEl = document.getElementById('adminSavedCardNumber');
+      const savedHolderEl = document.getElementById('adminSavedCardHolder');
+      const numIn = document.getElementById('adminCardNumberInput');
+      const holderIn = document.getElementById('adminCardHolderInput');
+      const lbl = document.getElementById('btnSaveCenterCardLabel');
+      const cancelBtn = document.getElementById('btnCancelCardEdit');
+
+      if (numIn) numIn.value = cardNum || '';
+      if (holderIn) holderIn.value = cardHolder || '';
+
+      if (cardNum) {
+        if (savedNumEl) savedNumEl.textContent = cardNum;
+        if (savedHolderEl) savedHolderEl.textContent = cardHolder || centerSettings.center_name;
+        if (savedView) savedView.classList.remove('hidden');
+        if (editForm) editForm.classList.add('hidden');
+        if (lbl) lbl.textContent = 'Yangi Kartani Saqlash';
+        if (cancelBtn) cancelBtn.classList.remove('hidden');
+      } else {
+        if (savedView) savedView.classList.add('hidden');
+        if (editForm) editForm.classList.remove('hidden');
+        if (lbl) lbl.textContent = 'Karta Qo\'shish';
+        if (cancelBtn) cancelBtn.classList.add('hidden');
+      }
+    }
+
+    function toggleAdminCardEditor(showEditor) {
+      const savedView = document.getElementById('adminCardSavedView');
+      const editForm = document.getElementById('adminCardEditForm');
+      if (showEditor) {
+        if (savedView) savedView.classList.add('hidden');
+        if (editForm) editForm.classList.remove('hidden');
+      } else {
+        renderCenterCardUI(centerSettings.center_card_number || '', centerSettings.center_card_holder || '');
+      }
+    }
+
+    function copyCenterCard() {
+      const num = centerSettings.center_card_number || '';
+      if (!num) return;
+      const digits = num.replace(/\s+/g, '');
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(digits).then(() => {
+          alert(`💳 Karta raqami nusxalandi: ${num}\n\nTo'lovni o'tkazib, chek rasmini yuklang.`);
+        }).catch(() => {});
+      }
+    }
+
+    async function saveCenterCard(e) {
+      if (e) e.preventDefault();
+      const cardNumber = document.getElementById('adminCardNumberInput')?.value?.trim() || '';
+      const cardHolder = document.getElementById('adminCardHolderInput')?.value?.trim() || '';
+      if (!cardNumber) return;
+      const btn = document.getElementById('btnSaveCenterCard');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch('/api/settings/center', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ center_card_number: cardNumber, center_card_holder: cardHolder })
+        });
+        const data = await res.json();
+        if (data.success) {
+          applyCenterSettings(data);
+          alert('✅ To\'lov kartasi saqlandi! Endi barcha o\'quvchilarga ko\'rinadi.');
+        } else {
+          alert(`❌ Xatolik: ${data.error || 'Saqlab bo\'lmadi'}`);
+        }
+      } catch (err) {
+        alert('Server bilan bog\'lanishda xatolik');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
     }
 
     async function loadCenterSettings() {
@@ -1993,20 +2129,30 @@
           }
         }
 
-        // 2. Oxirgi to'lov cheki statusi
+        // 2. Joriy oy bo'yicha to'lov statusi (har oy yangilanadi)
+        const monthBadge = document.getElementById('studentPaymentMonthBadge');
+        if (monthBadge && data.yearMonth) {
+          monthBadge.textContent = `${data.yearMonth} oyi`;
+        }
         const rBadge = document.getElementById('receiptStatusBadge');
-        if (rBadge && data.latestReceipt) {
-          const r = data.latestReceipt;
+        if (rBadge) {
+          const ymLabel = data.yearMonth ? `${data.yearMonth} oyi` : 'Joriy oy';
           rBadge.classList.remove('hidden');
-          if (r.status === 'Tasdiqlandi') {
-            rBadge.className = 'mt-2 p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-center text-xs text-emerald-300 font-bold';
-            rBadge.textContent = `✅ To'landi (${r.amount} • #${r.receiptId})`;
-          } else if (r.status === 'Rad etildi') {
-            rBadge.className = 'mt-2 p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-center text-xs text-rose-300 font-bold';
-            rBadge.textContent = `❌ Chek rad etildi (#${r.receiptId}). Iltimos, qayta yuklang.`;
+          if (data.latestReceipt) {
+            const r = data.latestReceipt;
+            if (r.status === 'Tasdiqlandi') {
+              rBadge.className = 'mt-2 p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-center text-xs text-emerald-300 font-bold';
+              rBadge.textContent = `✅ ${ymLabel} to'landi (${r.amount} • #${r.receiptId})`;
+            } else if (r.status === 'Rad etildi') {
+              rBadge.className = 'mt-2 p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-center text-xs text-rose-300 font-bold';
+              rBadge.textContent = `❌ Chek rad etildi (#${r.receiptId}). Iltimos, qayta yuklang.`;
+            } else {
+              rBadge.className = 'mt-2 p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-center text-xs text-amber-300 font-bold';
+              rBadge.textContent = `⏳ Chek tekshiruvda (${r.amount} • #${r.receiptId})`;
+            }
           } else {
-            rBadge.className = 'mt-2 p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-center text-xs text-amber-300 font-bold';
-            rBadge.textContent = `⏳ Chek tekshiruvda (${r.amount} • #${r.receiptId})`;
+            rBadge.className = 'mt-2 p-2.5 rounded-xl bg-slate-800/80 border border-white/10 text-center text-xs text-slate-300 font-semibold';
+            rBadge.textContent = `📅 ${ymLabel} uchun to'lov hali qilinmagan`;
           }
         }
       } catch (e) {}
