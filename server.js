@@ -175,6 +175,23 @@ function getTashkentNow() {
   return { year, month, dayNum, yearMonth: `${year}-${month}`, todayStr: `${year}-${month}-${day}` };
 }
 
+function getPreviousYearMonth(yearMonth) {
+  const [y, m] = String(yearMonth || '').split('-').map(Number);
+  if (!y || !m) return yearMonth;
+  if (m === 1) return `${y - 1}-12`;
+  return `${y}-${String(m - 1).padStart(2, '0')}`;
+}
+
+function isInYearMonth(stamp, targetYm) {
+  if (!stamp || !targetYm) return false;
+  const s = String(stamp).trim();
+  if (s.startsWith(targetYm)) return true;
+  // DD.MM.YYYY yoki DD/MM/YYYY formatini ham qo'llab-quvvatlash
+  const m = s.match(/^(\d{2})[.\/](\d{2})[.\/](\d{4})/);
+  if (m) return `${m[3]}-${m[2]}` === targetYm;
+  return false;
+}
+
 /**
  * O'quvchining telefon raqami bo'yicha users.json dan Telegram chatId ni topadi.
  */
@@ -192,38 +209,103 @@ function findStudentChatId(phone, usersMap = null) {
 }
 
 /**
- * Direktor uchun haqiqiy oylik hisobot obyektini yig'adi.
+ * Direktor uchun haqiqiy oylik hisobot va tahlil obyektini yig'adi (0 token, 100% aniq hisob-kitob).
  */
-function buildDirectorReportData() {
+function buildDirectorReportData(targetYearMonth = null) {
+  const targetYm = targetYearMonth || getTashkentNow().yearMonth;
   const leads = loadJSON(LEADS_PATH) || [];
   const groups = loadJSON(GROUPS_PATH) || [];
   const mock = loadJSON(MOCK_PATH) || [];
   const receipts = loadJSON(path.join(__dirname, 'receipts.json')) || [];
+  const attendanceRecords = loadJSON(ATTENDANCE_PATH) || [];
 
-  const approvedReceipts = receipts.filter(r => r.status === 'Tasdiqlandi');
+  const monthlyLeads = leads.filter(l => isInYearMonth(l.receivedAt || l.date, targetYm));
+  const monthlyApprovedReceipts = receipts.filter(r =>
+    r.status === 'Tasdiqlandi' && isInYearMonth(r.approvedAt || r.createdAt || r.submittedAt || r.date, targetYm)
+  );
+  const monthlyMock = mock.filter(m => isInYearMonth(m.registeredAt || m.date, targetYm));
+
   let totalRevenue = 0;
-  approvedReceipts.forEach(r => {
+  monthlyApprovedReceipts.forEach(r => {
     const amt = parseInt(String(r.amount).replace(/\D/g, ''), 10);
     if (!isNaN(amt)) totalRevenue += amt;
   });
 
-  const hasData = (leads.length > 0 || groups.length > 0 || approvedReceipts.length > 0 || mock.length > 0);
-  const summaryText = !hasData
-    ? `📊 <b>O'quv Markazi Boshqaruv Hisoboti:</b>\nHozircha tizimda faol o'zgarishlar mavjud emas. Yangi arizalar kelib tushganda yoki guruhlar ochilganda haqiqiy ko'rsatkichlar shu yerda aks etadi.`
-    : `
-📊 <b>O'quv Markazi Haqiqiy Ko'rsatkichlari:</b>
-1. <b>Arizalar (Lidlar):</b> Jami ${leads.length} ta ariza qabul qilindi.
-2. <b>Moliya:</b> ${approvedReceipts.length} ta to'lov tasdiqlandi (Jami tushum: ${totalRevenue.toLocaleString('uz-UZ')} so'm).
-3. <b>Faol Guruhlar:</b> ${groups.length} ta guruh shakllantirildi.
-4. <b>Mock Imtihonlar:</b> ${mock.length} ta nomzod ro'yxatdan o'tdi.
-    `.trim();
+  // To'lov intizomi (to'lagan / to'lamagan o'quvchilar)
+  const paymentOverview = getStudentsPaymentOverview(targetYm);
+  const paymentRate = paymentOverview.totalStudents > 0
+    ? Math.round((paymentOverview.paidCount / paymentOverview.totalStudents) * 100)
+    : 0;
+
+  // Davomat tahlili
+  let presentTotal = 0;
+  let absentTotal = 0;
+  attendanceRecords.forEach(a => {
+    if (!isInYearMonth(a.savedAt || a.date, targetYm)) return;
+    presentTotal += Array.isArray(a.presentStudents) ? a.presentStudents.length : 0;
+    absentTotal += Array.isArray(a.absentStudents) ? a.absentStudents.length : 0;
+  });
+  const totalChecks = presentTotal + absentTotal;
+  const attendanceRate = totalChecks > 0 ? Math.round((presentTotal / totalChecks) * 100) : null;
+
+  // Eng talabgir kurs
+  const courseCounts = {};
+  monthlyLeads.forEach(l => {
+    const cn = String(l.course || '').trim();
+    if (!cn || cn.toLowerCase().includes('mock')) return;
+    courseCounts[cn] = (courseCounts[cn] || 0) + 1;
+  });
+  let topCourse = '';
+  let topCourseCount = 0;
+  for (const [cn, cnt] of Object.entries(courseCounts)) {
+    if (cnt > topCourseCount) {
+      topCourse = cn;
+      topCourseCount = cnt;
+    }
+  }
+
+  const hasData = (monthlyLeads.length > 0 || groups.length > 0 || monthlyApprovedReceipts.length > 0 || monthlyMock.length > 0);
+  let summaryText = '';
+  if (!hasData) {
+    summaryText = `📊 <b>O'quv Markazi Boshqaruv Hisoboti (${targetYm}):</b>\nUshbu oyda hali faol o'zgarishlar qayd etilmagan. Yangi arizalar yoki to'lovlar tushishi bilan tahlil avtomatik shakllanadi.`;
+  } else {
+    const lines = [
+      `📊 <b>O'quv Markazi Boshqaruv Hisoboti (${targetYm}):</b>`,
+      `1. <b>Arizalar (Lidlar):</b> ${monthlyLeads.length} ta${topCourse ? ` (Eng ommabop: ${topCourse} — ${topCourseCount} ta)` : ''}`,
+      `2. <b>Moliya:</b> ${monthlyApprovedReceipts.length} ta to'lov tasdiqlandi (Tushum: <b>${totalRevenue.toLocaleString('uz-UZ')} so'm</b>)`,
+      `3. <b>To'lov intizomi:</b> ${paymentOverview.paidCount}/${paymentOverview.totalStudents} o'quvchi to'lagan (${paymentRate}%)`,
+      `4. <b>Faol Guruhlar:</b> ${groups.length} ta guruh (Jami ${paymentOverview.totalStudents} ta o'quvchi)`,
+      `5. <b>Davomat ko'rsatkichi:</b> ${attendanceRate !== null ? `${attendanceRate}% (${presentTotal}/${totalChecks} qatnashdi)` : 'Hali saqlanmagan'}`,
+      `6. <b>Mock Imtihon:</b> ${monthlyMock.length} ta nomzod`
+    ];
+
+    const recommendations = [];
+    if (paymentOverview.unpaidCount > 0) {
+      recommendations.push(`• ${paymentOverview.unpaidCount} ta o'quvchi hali to'lov qilmagan — "To'lovlar" bo'limidan Telegram eslatma yuboring.`);
+    }
+    if (attendanceRate !== null && attendanceRate < 80) {
+      recommendations.push(`• Oylik davomat ${attendanceRate}% (80% dan past) — dars qoldirganlarning ota-onalari bilan bog'lanish tavsiya etiladi.`);
+    }
+    if (topCourse) {
+      recommendations.push(`• Eng yuqori talab «${topCourse}» kursida — shu yo'nalishda yangi guruh yoki Auto-SMM e'loni chiqarish foydali.`);
+    }
+    if (recommendations.length > 0) {
+      lines.push(`\n💡 <b>Boshqaruv Tavsiyalari:</b>`);
+      lines.push(...recommendations);
+    }
+    summaryText = lines.join('\n');
+  }
 
   return {
-    period: 'Joriy oy',
-    totalLeads: leads.length,
+    period: targetYm,
+    totalLeads: monthlyLeads.length,
+    allTimeLeads: leads.length,
     activeGroups: groups.length,
-    mockAttendees: mock.length,
-    paidStudents: approvedReceipts.length,
+    mockAttendees: monthlyMock.length,
+    paidStudents: monthlyApprovedReceipts.length,
+    paymentRate,
+    attendanceRate,
+    topCourse: topCourse || null,
     estimatedRevenue: `${totalRevenue.toLocaleString('uz-UZ')} so'm`,
     aiSummary: summaryText
   };
@@ -232,8 +314,8 @@ function buildDirectorReportData() {
 /**
  * Joriy oy bo'yicha barcha guruh o'quvchilarining to'lov holatini hisoblaydi.
  */
-function getStudentsPaymentOverview() {
-  const { yearMonth } = getTashkentNow();
+function getStudentsPaymentOverview(targetYearMonth = null) {
+  const yearMonth = targetYearMonth || getTashkentNow().yearMonth;
   const groups = loadJSON(GROUPS_PATH) || [];
   const receipts = loadJSON(path.join(__dirname, 'receipts.json')) || [];
   const users = loadJSON(path.join(__dirname, 'users.json'), {});
@@ -241,7 +323,7 @@ function getStudentsPaymentOverview() {
 
   const receiptsThisMonth = receipts.filter(r => {
     const stamp = String(r.approvedAt || r.createdAt || r.submittedAt || r.date || '');
-    return !stamp || stamp.startsWith(yearMonth);
+    return isInYearMonth(stamp, yearMonth);
   });
 
   const seen = new Set();
@@ -398,9 +480,10 @@ async function sendDirectorMonthlyReport(force = false) {
     return { skipped: true, reason: 'not-scheduled-today', yearMonth };
   }
 
-  const report = buildDirectorReportData();
+  const reportMonth = force ? yearMonth : getPreviousYearMonth(yearMonth);
+  const report = buildDirectorReportData(reportMonth);
   const msg = `
-🏛 <b>DIREKTOR UCHUN OYLIK HISOBOT (${yearMonth})</b>
+🏛 <b>DIREKTOR UCHUN OYLIK HISOBOT (${reportMonth})</b>
 
 ${report.aiSummary}
 
