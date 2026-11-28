@@ -768,6 +768,29 @@
             </div>
           </div>
 
+          <!-- O'quvchilar va To'lovlar Holati (To'lagan / To'lamagan nazorati) -->
+          <div class="glass-card rounded-2xl p-4 border border-indigo-500/20">
+            <div class="flex items-center justify-between mb-2">
+              <div>
+                <h4 class="text-xs font-bold uppercase tracking-wider text-white flex items-center gap-1.5">
+                  <i class="fa-solid fa-user-check text-indigo-400"></i> O'quvchilar va To'lovlar
+                </h4>
+                <div id="adminPaymentsCounts" class="text-[10px] text-slate-400 mt-0.5">Yuklanmoqda...</div>
+              </div>
+              <button onclick="fetchAdminStudentsPayments()" class="text-xs text-indigo-400 hover:text-indigo-300">
+                <i class="fa-solid fa-rotate-right"></i>
+              </button>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5 mb-2.5 text-[11px]">
+              <button onclick="setStudentPaymentFilter('all', this)" class="pay-filter-btn py-1.5 rounded-lg bg-indigo-600 text-white font-bold">Barchasi</button>
+              <button onclick="setStudentPaymentFilter('paid', this)" class="pay-filter-btn py-1.5 rounded-lg bg-slate-800 text-slate-300 font-semibold">To'lagan ✅</button>
+              <button onclick="setStudentPaymentFilter('unpaid', this)" class="pay-filter-btn py-1.5 rounded-lg bg-slate-800 text-slate-300 font-semibold">To'lamagan ❌</button>
+            </div>
+            <div id="adminStudentsPaymentsList" class="space-y-2 max-h-72 overflow-y-auto pr-0.5">
+              <div class="text-xs text-slate-400 text-center py-2">Yuklanmoqda...</div>
+            </div>
+          </div>
+
           <!-- To'lov Cheklarini Tekshirish (Admin Moliya Nazorati) -->
           <div class="glass-card rounded-2xl p-4 border border-emerald-500/20">
             <div class="flex items-center justify-between mb-2.5">
@@ -1029,7 +1052,7 @@
       </span>
 
       <h3 id="ticketNumberDisplay" class="text-2xl font-black text-white font-mono mb-1">#MOCK-001</h3>
-      <p class="text-xs text-slate-400 mb-4">Apex Academy Rasmiy IELTS Mock Imtihoni</p>
+      <p id="ticketExamTitle" class="text-xs text-slate-400 mb-4">Apex Academy Rasmiy IELTS Mock Imtihoni</p>
 
       <div class="p-3.5 rounded-2xl bg-slate-900/90 border border-white/10 text-left space-y-2 text-xs mb-4">
         <div class="flex justify-between">
@@ -1042,13 +1065,14 @@
         </div>
         <div class="flex justify-between">
           <span class="text-slate-400">Sana:</span>
-          <span class="font-bold text-emerald-400">Navbatdagi Shanba</span>
+          <span id="ticketDate" class="font-bold text-emerald-400">Navbatdagi Shanba</span>
         </div>
         <div class="flex justify-between border-t border-white/5 pt-1.5">
           <span class="text-slate-400">Manzil:</span>
           <span class="font-semibold text-slate-300">Apex Academy Bosh Binosi</span>
         </div>
       </div>
+      <p id="ticketTelegramNote" class="text-[11px] text-emerald-300 mb-3 hidden"></p>
 
       <button onclick="closeMockTicketModal()" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white rounded-xl shadow-md active:scale-95">
         Saqlash va Yopish
@@ -1869,10 +1893,11 @@
       btn.disabled = true;
 
       try {
+        const chatId = tg?.initDataUnsafe?.user?.id || null;
         const res = await fetch('/api/mock/register', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ studentName, studentPhone, shift })
+          body: JSON.stringify({ studentName, studentPhone, shift, chatId })
         });
         const data = await res.json();
         if (data.success) {
@@ -1880,6 +1905,20 @@
           document.getElementById('ticketNumberDisplay').textContent = data.ticketNumber;
           document.getElementById('ticketStudentName').textContent = studentName;
           document.getElementById('ticketShift').textContent = shift;
+          const titleEl = document.getElementById('ticketExamTitle');
+          const dateEl = document.getElementById('ticketDate');
+          const noteEl = document.getElementById('ticketTelegramNote');
+          if (titleEl && currentMockConfig?.title) titleEl.textContent = currentMockConfig.title;
+          if (dateEl && currentMockConfig?.date) dateEl.textContent = currentMockConfig.date;
+          if (noteEl) {
+            if (data.ticketSentToTelegram) {
+              noteEl.textContent = '✅ Chipta sizning Telegram chatingizga ham yuborildi!';
+              noteEl.classList.remove('hidden');
+            } else {
+              noteEl.textContent = '📸 Imtihonga kirishda ushbu bilet raqamini ko\'rsating.';
+              noteEl.classList.remove('hidden');
+            }
+          }
           document.getElementById('mockTicketModal').classList.remove('hidden');
           fetchMockSlots();
         }
@@ -1893,6 +1932,46 @@
 
     let currentMockConfig = null;
 
+    function buildMockRegistrationsHtml(regs) {
+      if (!Array.isArray(regs) || regs.length === 0) {
+        return `<div class="p-2.5 rounded-xl bg-slate-900/60 border border-white/5 text-[11px] text-slate-400 text-center">Hozircha Mock testga ro'yxatdan o'tgan talabalar yo'q.</div>`;
+      }
+      const rows = regs.map(r => `
+        <div class="flex items-center justify-between p-2 rounded-xl bg-slate-800/70 border border-white/5 text-[11px]">
+          <div>
+            <div class="font-bold text-white flex items-center gap-1.5">
+              <span class="px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 font-mono text-[10px]">${r.ticketNumber}</span>
+              <span>${r.studentName}</span>
+            </div>
+            <div class="text-[10px] text-slate-400 mt-0.5">${r.studentPhone || ''} • ${r.shift || ''}</div>
+          </div>
+          <a href="tel:${r.studentPhone || ''}" class="px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 text-[10px] font-bold">
+            <i class="fa-solid fa-phone"></i>
+          </a>
+        </div>
+      `).join('');
+
+      return `
+        <div class="pt-2 border-t border-white/10 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-purple-300">🎟 Ro'yxatdan o'tganlar (${regs.length} ta)</span>
+            <button onclick="resetMockRegistrations()" class="text-[10px] text-rose-400 hover:text-rose-300 font-semibold">Ro'yxatni tozalash</button>
+          </div>
+          <div class="space-y-1.5 max-h-48 overflow-y-auto">${rows}</div>
+        </div>
+      `;
+    }
+
+    async function resetMockRegistrations() {
+      if (!confirm('Yangi Mock imtihoni uchun oldingi ro\'yxatni tozalaysizmi?')) return;
+      try {
+        await fetch('/api/mock/reset', { method: 'POST' });
+        fetchMockSlots();
+      } catch (e) {
+        alert('Tozalashda xatolik');
+      }
+    }
+
     async function fetchMockSlots() {
       try {
         const res = await fetch('/api/mock/slots');
@@ -1901,6 +1980,15 @@
         const banner = document.getElementById('mockBannerSection');
         const adminBadge = document.getElementById('adminMockStatusBadge');
         const adminBox = document.getElementById('mockAdminActionBox');
+        const shiftSelect = document.getElementById('mockShiftSelect');
+        const regs = data.registrations || [];
+
+        if (shiftSelect && data.shift1 && data.shift2) {
+          shiftSelect.innerHTML = `
+            <option value="${data.shift1.name}">${data.shift1.name} (${data.shift1.remaining} ta joy)</option>
+            <option value="${data.shift2.name}">${data.shift2.name} (${data.shift2.remaining} ta joy)</option>
+          `;
+        }
 
         if (data.success && data.isOpen) {
           if (banner) banner.classList.remove('hidden');
@@ -1942,6 +2030,7 @@
                   <span>1-smena: ${data.shift1?.booked || 0}/${data.shift1?.total || 15} band</span>
                   <span>2-smena: ${data.shift2?.booked || 0}/${data.shift2?.total || 10} band</span>
                 </div>
+                ${buildMockRegistrationsHtml(regs)}
               </div>
               <div class="grid grid-cols-2 gap-2 pt-1">
                 <button onclick="openMockPublishModal(true)" class="py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-md active:scale-95 flex items-center justify-center gap-1.5">
@@ -1961,8 +2050,9 @@
           }
           if (adminBox) {
             adminBox.innerHTML = `
-              <div class="p-3 rounded-2xl bg-slate-900/60 border border-white/5 text-xs text-slate-400 text-center">
-                Mock test hozir yopiq va o'quvchilarga ko'rinmaydi.
+              <div class="p-3 rounded-2xl bg-slate-900/60 border border-white/5 text-xs text-slate-400 space-y-2">
+                <div class="text-center">Mock test hozir yopiq va o'quvchilarga ko'rinmaydi.</div>
+                ${regs.length > 0 ? buildMockRegistrationsHtml(regs) : ''}
               </div>
               <button onclick="openMockPublishModal(false)" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-xs shadow-md active:scale-95 flex items-center justify-center gap-1.5">
                 <i class="fa-solid fa-bullhorn"></i> Yangi Mock Test E'lonini Yaratish & Ochish
@@ -2374,6 +2464,7 @@
 
     // --- DIREKTOR OYLIK HISOBOTI (Masterplan 7-band) ---
     async function fetchDirectorReport() {
+      fetchAdminStudentsPayments();
       fetchAdminReceipts();
       try {
         const res = await fetch('/api/director/report');
@@ -2490,6 +2581,7 @@
         const data = await res.json();
         if (data.success) {
           fetchAdminReceipts();
+          fetchAdminStudentsPayments();
           fetchDirectorReport();
         } else {
           alert(`❌ Xatolik: ${data.error || 'Bajarib bo\'lmadi'}`);
@@ -2497,6 +2589,69 @@
       } catch (e) {
         alert('Server bilan bog\'lanishda xatolik');
       }
+    }
+
+    let cachedStudentsPayments = [];
+    let currentStudentPaymentFilter = 'all';
+
+    async function fetchAdminStudentsPayments() {
+      const box = document.getElementById('adminStudentsPaymentsList');
+      const countsEl = document.getElementById('adminPaymentsCounts');
+      if (!box) return;
+      try {
+        const res = await fetch('/api/admin/students-payments');
+        const data = await res.json();
+        cachedStudentsPayments = data.students || [];
+        if (countsEl) {
+          countsEl.textContent = `${data.yearMonth || ''} • Jami: ${data.totalStudents || 0} • To'lagan: ${data.paidCount || 0} • To'lamagan: ${data.unpaidCount || 0}`;
+        }
+        renderAdminStudentsPayments();
+      } catch (e) {
+        box.innerHTML = '<div class="text-xs text-rose-400 text-center py-2">Ro\'yxatni yuklashda xatolik</div>';
+      }
+    }
+
+    function setStudentPaymentFilter(filter, btnEl) {
+      currentStudentPaymentFilter = filter;
+      document.querySelectorAll('.pay-filter-btn').forEach(b => {
+        b.className = 'pay-filter-btn py-1.5 rounded-lg bg-slate-800 text-slate-300 font-semibold';
+      });
+      if (btnEl) btnEl.className = 'pay-filter-btn py-1.5 rounded-lg bg-indigo-600 text-white font-bold';
+      renderAdminStudentsPayments();
+    }
+
+    function renderAdminStudentsPayments() {
+      const box = document.getElementById('adminStudentsPaymentsList');
+      if (!box) return;
+      let list = cachedStudentsPayments;
+      if (currentStudentPaymentFilter === 'paid') {
+        list = list.filter(s => s.status === "To'landi");
+      } else if (currentStudentPaymentFilter === 'unpaid') {
+        list = list.filter(s => s.status !== "To'landi");
+      }
+      if (list.length === 0) {
+        box.innerHTML = '<div class="text-xs text-slate-400 text-center py-2">Bu bo\'limda hozircha o\'quvchi yo\'q.</div>';
+        return;
+      }
+      box.innerHTML = '';
+      list.forEach(s => {
+        const isPaid = s.status === "To'landi";
+        const isPending = s.status === 'Kutilmoqda';
+        const badgeClass = isPaid
+          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+          : (isPending ? 'bg-amber-500/20 text-amber-300 border-amber-500/30' : 'bg-rose-500/20 text-rose-300 border-rose-500/30');
+        const el = document.createElement('div');
+        el.className = 'flex items-center justify-between p-2.5 rounded-xl bg-slate-900/70 border border-white/10 text-xs';
+        el.innerHTML = `
+          <div>
+            <div class="font-bold text-white">${s.name}</div>
+            <div class="text-[10px] text-slate-400">${s.groupName || s.course} ${s.phone ? '• ' + s.phone : ''}</div>
+            ${s.amount ? `<div class="text-[10px] text-indigo-300">${s.amount}</div>` : ''}
+          </div>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${badgeClass}">${s.status}</span>
+        `;
+        box.appendChild(el);
+      });
     }
 
     function handlePayment(provider) {

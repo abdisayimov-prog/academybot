@@ -105,6 +105,47 @@ function writeAppStateKey(ss, key, value) {
   sheet.appendRow([key, jsonStr, nowStr]);
 }
 
+function normalizeDigits(p) {
+  return String(p || "").replace(/\D/g, "");
+}
+
+function upsertStudentPaymentRow(ss, now, info, preservePaidStatus) {
+  var pSheet = getOrCreateSheet(ss, SHEET_TOLOVLAR, ["Sana", "Ism", "Telefon", "Kurs / Guruh", "Summa", "Holat"]);
+  var rows = pSheet.getDataRange().getValues();
+  var targetPhone = normalizeDigits(info.phone);
+  var targetName = String(info.name || "").trim().toLowerCase();
+
+  for (var i = 1; i < rows.length; i++) {
+    var rowName = String(rows[i][1] || "").trim().toLowerCase();
+    var rowPhone = normalizeDigits(rows[i][2]);
+    var phoneMatch = targetPhone && rowPhone && (rowPhone === targetPhone || rowPhone.slice(-9) === targetPhone.slice(-9));
+    var nameMatch = !targetPhone && targetName && rowName === targetName;
+    if (phoneMatch || nameMatch) {
+      var curStatus = String(rows[i][5] || "").trim();
+      if (preservePaidStatus && curStatus === "To'landi") {
+        if (info.course) pSheet.getRange(i + 1, 4).setValue(info.course);
+        return;
+      }
+      pSheet.getRange(i + 1, 1).setValue(now);
+      if (info.name) pSheet.getRange(i + 1, 2).setValue(info.name);
+      if (info.phone) pSheet.getRange(i + 1, 3).setValue(info.phone);
+      if (info.course) pSheet.getRange(i + 1, 4).setValue(info.course);
+      if (info.amount) pSheet.getRange(i + 1, 5).setValue(info.amount);
+      if (info.status) pSheet.getRange(i + 1, 6).setValue(info.status);
+      return;
+    }
+  }
+
+  pSheet.appendRow([
+    now,
+    info.name || "",
+    info.phone || "",
+    info.course || "",
+    info.amount || "",
+    info.status || "To'lanmadi"
+  ]);
+}
+
 function doGet(e) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var action = (e && e.parameter && e.parameter.action) ? e.parameter.action : "sync_all";
@@ -156,6 +197,23 @@ function doPost(e) {
       });
     }
 
+    // Agar guruhlar yangilansa, yangi o'quvchilarni O'quvchilar va to'lovlar varag'iga "To'lanmadi" sifatida kiritamiz
+    if (data.key === "groups" && Array.isArray(data.value)) {
+      data.value.forEach(function(g) {
+        if (Array.isArray(g.students)) {
+          g.students.forEach(function(s) {
+            upsertStudentPaymentRow(ss, now, {
+              name: s.name || "",
+              phone: s.phone || "",
+              course: g.name || g.course || "Kurs",
+              amount: "",
+              status: "To'lanmadi"
+            }, true);
+          });
+        }
+      });
+    }
+
     return ContentService
       .createTextOutput(JSON.stringify({ status: "success", synced: data.key }))
       .setMimeType(ContentService.MimeType.JSON);
@@ -199,27 +257,41 @@ function doPost(e) {
       .setMimeType(ContentService.MimeType.JSON);
   }
 
-  // 4. To'lov tasdiqlanganda -> O'quvchilar va to'lovlar varag'i
-  if (action === "payment_verified") {
-    var pSheet = getOrCreateSheet(ss, SHEET_TOLOVLAR, ["Sana", "Ism", "Telefon", "Kurs", "Summa", "Holat"]);
-    pSheet.appendRow([now, data.name || "", data.phone || "", data.course || "", data.amount || "", data.status || "To'landi"]);
+  // 4. To'lov holati yangilanishi -> O'quvchilar va to'lovlar varag'i
+  if (action === "payment_verified" || action === "payment_pending" || action === "payment_rejected" || action === "student_payment_upsert") {
+    var defaultSt = action === "payment_verified" ? "To'landi" : (action === "payment_pending" ? "Kutilmoqda" : (action === "payment_rejected" ? "Rad etildi" : "To'lanmadi"));
+    upsertStudentPaymentRow(ss, now, {
+      name: data.name || "",
+      phone: data.phone || "",
+      course: data.course || "",
+      amount: data.amount || "",
+      status: data.status || defaultSt
+    }, false);
     return ContentService
       .createTextOutput(JSON.stringify({ status: "success" }))
       .setMimeType(ContentService.MimeType.JSON);
   }
 
   // 5. Mock test chiptasi -> Mock test varag'i
-  if (data.course && String(data.course).indexOf("Mock Exam") !== -1) {
-    var mSheet = getOrCreateSheet(ss, SHEET_MOCK, ["Sana", "Ism", "Telefon", "Chipta / Kurs", "Smena"]);
-    mSheet.appendRow([now, data.name || "", data.phone || "", data.course || "", data.preferredTime || ""]);
+  if (action === "mock_register" || (data.course && String(data.course).indexOf("Mock Exam") !== -1)) {
+    var mSheet = getOrCreateSheet(ss, SHEET_MOCK, ["Sana", "Chipta", "Ism", "Telefon", "Smena", "Imtihon"]);
+    mSheet.appendRow([now, data.ticketNumber || "", data.name || "", data.phone || "", data.preferredTime || "", data.course || "Mock Exam"]);
     return ContentService
       .createTextOutput(JSON.stringify({ status: "success" }))
       .setMimeType(ContentService.MimeType.JSON);
   }
 
-  // 6. Oddiy ariza / Lid -> Apex lidlar varag'i
+  // 6. Oddiy ariza / Lid -> Apex lidlar varag'i + O'quvchilar va to'lovlar ("To'lanmadi")
   var lSheet = getOrCreateSheet(ss, SHEET_LIDLAR, ["Sana", "Ism", "Telefon", "Kurs", "Qulay vaqt", "Manba"]);
   lSheet.appendRow([now, data.name || "", data.phone || "", data.course || "", data.preferredTime || "", action]);
+
+  upsertStudentPaymentRow(ss, now, {
+    name: data.name || "",
+    phone: data.phone || "",
+    course: data.course || "",
+    amount: data.amount || "",
+    status: "To'lanmadi"
+  }, true);
 
   return ContentService
     .createTextOutput(JSON.stringify({ status: "success" }))

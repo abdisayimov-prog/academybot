@@ -423,6 +423,15 @@ Iltimos, haqiqiy to'lov skrinshotini (Click / Payme kvitansiyasini) ilovamiz orq
           `;
           await sendMessage(studentChatId, rejectAlert);
         }
+
+        storage.pushToSheets({
+          action: 'payment_rejected',
+          name: receipt.studentName,
+          phone: receipt.studentPhone,
+          course: receipt.course,
+          amount: receipt.amount,
+          status: 'Rad etildi'
+        }).catch(() => {});
       }
       return;
     }

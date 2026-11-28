@@ -230,23 +230,25 @@ function buildDirectorReportData() {
 }
 
 /**
- * Joriy oyda tasdiqlangan to'lov cheki yo'q guruh o'quvchilarini topadi.
+ * Joriy oy bo'yicha barcha guruh o'quvchilarining to'lov holatini hisoblaydi.
  */
-function findUnpaidStudentsThisMonth() {
+function getStudentsPaymentOverview() {
   const { yearMonth } = getTashkentNow();
   const groups = loadJSON(GROUPS_PATH) || [];
   const receipts = loadJSON(path.join(__dirname, 'receipts.json')) || [];
   const users = loadJSON(path.join(__dirname, 'users.json'), {});
+  const courses = loadJSON(COURSES_PATH) || [];
 
-  const approvedThisMonth = receipts.filter(r => {
-    if (r.status !== 'Tasdiqlandi') return false;
+  const receiptsThisMonth = receipts.filter(r => {
     const stamp = String(r.approvedAt || r.createdAt || r.submittedAt || r.date || '');
-    return stamp.startsWith(yearMonth);
+    return !stamp || stamp.startsWith(yearMonth);
   });
 
   const seen = new Set();
-  const unpaidStudents = [];
-  let totalStudents = 0;
+  const students = [];
+  let paidCount = 0;
+  let pendingCount = 0;
+  let unpaidCount = 0;
 
   groups.forEach(g => {
     (g.students || []).forEach(s => {
@@ -254,28 +256,61 @@ function findUnpaidStudentsThisMonth() {
       const key = sp || String(s.name || '').trim().toLowerCase();
       if (!key || seen.has(key)) return;
       seen.add(key);
-      totalStudents++;
 
-      const hasPaid = approvedThisMonth.some(r => {
+      const matchedReceipts = receiptsThisMonth.filter(r => {
         const rp = cleanPhone(r.studentPhone);
         if (sp && rp) return rp === sp || rp.endsWith(sp) || sp.endsWith(rp);
         return String(r.studentName || '').trim().toLowerCase() === String(s.name || '').trim().toLowerCase();
       });
 
-      if (!hasPaid) {
-        const chatId = s.chatId || findStudentChatId(s.phone, users);
-        unpaidStudents.push({
-          name: s.name || "O'quvchi",
-          phone: s.phone || '',
-          groupName: g.name || g.course || 'Guruh',
-          course: g.course || g.name || 'Kurs',
-          chatId
-        });
+      const approved = matchedReceipts.find(r => r.status === 'Tasdiqlandi');
+      const latest = matchedReceipts[matchedReceipts.length - 1] || null;
+      let paymentStatus = "To'lanmadi";
+      if (approved) {
+        paymentStatus = "To'landi";
+        paidCount++;
+      } else if (latest && latest.status === 'Kutilmoqda') {
+        paymentStatus = 'Kutilmoqda';
+        pendingCount++;
+      } else if (latest && latest.status === 'Rad etildi') {
+        paymentStatus = 'Rad etildi';
+        unpaidCount++;
+      } else {
+        unpaidCount++;
       }
+
+      const matchedCourse = courses.find(c => String(c.name || '').trim().toLowerCase() === String(g.course || '').trim().toLowerCase());
+      const chatId = s.chatId || findStudentChatId(s.phone, users);
+      students.push({
+        name: s.name || "O'quvchi",
+        phone: s.phone || '',
+        parentPhone: s.parentPhone || '',
+        groupName: g.name || g.course || 'Guruh',
+        course: g.course || g.name || 'Kurs',
+        amount: approved?.amount || latest?.amount || matchedCourse?.price || '',
+        status: paymentStatus,
+        receiptId: approved?.receiptId || latest?.receiptId || null,
+        chatId
+      });
     });
   });
 
-  return { yearMonth, totalStudents, unpaidStudents };
+  return {
+    yearMonth,
+    totalStudents: students.length,
+    paidCount,
+    pendingCount,
+    unpaidCount,
+    students,
+    unpaidStudents: students.filter(st => st.status !== "To'landi")
+  };
+}
+
+/**
+ * Joriy oyda tasdiqlangan to'lov cheki yo'q guruh o'quvchilarini topadi.
+ */
+function findUnpaidStudentsThisMonth() {
+  return getStudentsPaymentOverview();
 }
 
 /**
@@ -691,6 +726,15 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
         receipts.push(receiptData);
         saveJSON(receiptsFile, receipts, 'receipts');
 
+        storage.pushToSheets({
+          action: 'payment_pending',
+          name: receiptData.studentName,
+          phone: receiptData.studentPhone,
+          course: receiptData.course,
+          amount: receiptData.amount,
+          status: 'Kutilmoqda'
+        }).catch(() => {});
+
         console.log(`🧾 Yangi to'lov cheki keldi: ${receiptId} (${receiptData.studentName})`);
 
         // Bosh Adminga bildirishnoma va tasdiqlash tugmalarini yuborish
@@ -781,18 +825,16 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
           await sendTelegramMessage(targetChatId, msg);
         }
 
-        if (isApproved) {
-          storage.pushToSheets({
-            action: 'payment_verified',
-            receiptId: receipt.receiptId,
-            name: receipt.studentName,
-            phone: receipt.studentPhone,
-            course: receipt.course,
-            amount: receipt.amount,
-            status: 'To\'landi',
-            date: new Date().toISOString()
-          }).catch(() => {});
-        }
+        storage.pushToSheets({
+          action: isApproved ? 'payment_verified' : 'payment_rejected',
+          receiptId: receipt.receiptId,
+          name: receipt.studentName,
+          phone: receipt.studentPhone,
+          course: receipt.course,
+          amount: receipt.amount,
+          status: isApproved ? 'To\'landi' : 'Rad etildi',
+          date: new Date().toISOString()
+        }).catch(() => {});
 
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ success: true, receipt }));
@@ -810,22 +852,29 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
     req.on('data', chunk => body += chunk.toString());
     req.on('end', async () => {
       try {
-        const { studentName, studentPhone, shift, date } = JSON.parse(body);
+        const { studentName, studentPhone, shift, date, chatId } = JSON.parse(body);
         if (!studentName || !studentPhone) {
           res.writeHead(400, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ success: false, message: 'Ism va telefon kerak' }));
           return;
         }
 
-        let mockRegistrations = loadJSON(MOCK_PATH);
+        const mockConfig = loadJSON(MOCK_CONFIG_PATH) || {};
+        let mockRegistrations = loadJSON(MOCK_PATH) || [];
         const ticketNumber = '#MOCK-' + (mockRegistrations.length + 1).toString().padStart(3, '0');
+        const resolvedChatId = chatId || findStudentChatId(studentPhone);
+        const examTitle = mockConfig.title || 'Rasmiy IELTS Mock Imtihoni';
+        const examDate = date || mockConfig.date || 'Har shanba';
+        const chosenShift = shift || mockConfig.shift1Name || '1-smena (10:00 - 13:00)';
 
         const newReg = {
           ticketNumber,
           studentName,
           studentPhone,
-          shift: shift || '1-smena (10:00 - 13:00)',
-          date: date || 'Har shanba',
+          shift: chosenShift,
+          examTitle,
+          date: examDate,
+          chatId: resolvedChatId || null,
           status: 'Tasdiqlandi',
           registeredAt: new Date().toISOString()
         };
@@ -833,26 +882,46 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
         mockRegistrations.push(newReg);
         saveJSON(MOCK_PATH, mockRegistrations, 'mock_tests');
 
-        // Google Sheets ga yuborish
-        const sheetUrl = getConfig().google_sheet_url;
-        if (sheetUrl) {
-          fetch(sheetUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              name: studentName,
-              phone: studentPhone,
-              course: `Mock Exam (${ticketNumber})`,
-              preferredTime: shift
-            })
-          }).catch(() => {});
+        // Google Sheets ga yuborish (Mock test varag'i)
+        storage.pushToSheets({
+          action: 'mock_register',
+          ticketNumber,
+          name: studentName,
+          phone: studentPhone,
+          course: examTitle,
+          preferredTime: chosenShift
+        }).catch(() => {});
+
+        // O'quvchining Telegram chatiga shaxsiy kirish chiptasini (biletini) yuborish
+        let ticketSentToTelegram = false;
+        if (resolvedChatId) {
+          const ticketMsg = `
+🎟 <b>RASMIY MOCK TEST CHIPTASI</b>
+
+🔖 <b>Bilet raqami:</b> <code>${ticketNumber}</code>
+📚 <b>Imtihon:</b> ${examTitle}
+📅 <b>Sana:</b> ${examDate}
+⏰ <b>Smena:</b> ${chosenShift}
+👤 <b>Talaba:</b> ${studentName}
+📞 <b>Telefon:</b> ${studentPhone}
+
+✅ <i>Imtihonga kelganingizda ushbu bilet raqamini (yoki xabarni) administratorga ko'rsating!</i>
+<i>— Apex Academy</i>
+          `.trim();
+          const tgRes = await sendTelegramMessage(resolvedChatId, ticketMsg);
+          ticketSentToTelegram = !!(tgRes && tgRes.ok);
         }
+
+        // Adminga ham qisqa bildirishnoma yuborish
+        notifyAdmin(`🎟 <b>Yangi Mock Test Chiptasi:</b> ${ticketNumber}\n👤 ${studentName} (${studentPhone})\n⏰ ${chosenShift}`).catch(() => {});
 
         console.log(`🎟 Mock Test chiptasi berildi: ${ticketNumber} (${studentName})`);
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({
           success: true,
           ticketNumber,
+          ticketSentToTelegram,
+          registration: newReg,
           message: 'Mock testga muvaffaqiyatli yozildingiz!'
         }));
       } catch (e) {
@@ -863,14 +932,16 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
     return;
   }
 
-  // 12. Mock Test Bandlik ko'rsatkichlari & Holati: GET /api/mock/slots
+  // 12. Mock Test Bandlik ko'rsatkichlari, Holati va Talabalar ro'yxati: GET /api/mock/slots
   if (req.method === 'GET' && pathname === '/api/mock/slots') {
     const mockConfig = loadJSON(MOCK_CONFIG_PATH) || { isOpen: false, shift1Slots: 15, shift2Slots: 10 };
-    const mockRegistrations = loadJSON(MOCK_PATH);
+    const mockRegistrations = loadJSON(MOCK_PATH) || [];
+    const shift1Name = mockConfig.shift1Name || '1-smena (10:00 - 13:00)';
+    const shift2Name = mockConfig.shift2Name || '2-smena (14:00 - 17:00)';
     const shift1Slots = mockConfig.shift1Slots || 15;
     const shift2Slots = mockConfig.shift2Slots || 10;
-    const shift1Count = mockRegistrations.filter(r => r.shift && r.shift.includes('1-smena')).length;
-    const shift2Count = mockRegistrations.filter(r => r.shift && r.shift.includes('2-smena')).length;
+    const shift1Count = mockRegistrations.filter(r => r.shift && (r.shift === shift1Name || r.shift.includes('1-smena'))).length;
+    const shift2Count = mockRegistrations.filter(r => r.shift && (r.shift === shift2Name || r.shift.includes('2-smena'))).length;
 
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({
@@ -880,9 +951,18 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
       date: mockConfig.date || "Har shanba",
       price: mockConfig.price || "50 000 so'm",
       description: mockConfig.description || "Har shanba xalqaro standartda 4 ta bo'lim (L, R, W, S) bo'yicha imtihon va tezkor baholash.",
-      shift1: { name: mockConfig.shift1Name || '1-smena (10:00 - 13:00)', total: shift1Slots, booked: shift1Count, remaining: Math.max(0, shift1Slots - shift1Count) },
-      shift2: { name: mockConfig.shift2Name || '2-smena (14:00 - 17:00)', total: shift2Slots, booked: shift2Count, remaining: Math.max(0, shift2Slots - shift2Count) }
+      shift1: { name: shift1Name, total: shift1Slots, booked: shift1Count, remaining: Math.max(0, shift1Slots - shift1Count) },
+      shift2: { name: shift2Name, total: shift2Slots, booked: shift2Count, remaining: Math.max(0, shift2Slots - shift2Count) },
+      registrations: [...mockRegistrations].reverse()
     }));
+    return;
+  }
+
+  // 12.0 Mock Test ro'yxatini tozalash (yangi hafta uchun): POST /api/mock/reset
+  if (req.method === 'POST' && pathname === '/api/mock/reset') {
+    saveJSON(MOCK_PATH, [], 'mock_tests');
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ success: true, message: 'Mock test ro\'yxati yangi imtihon uchun tozalandi' }));
     return;
   }
 
@@ -1252,6 +1332,14 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
     return;
   }
 
+  // 15.3 Barcha o'quvchilar va oylik to'lov holatlari (Admin Panel): GET /api/admin/students-payments
+  if (req.method === 'GET' && pathname === '/api/admin/students-payments') {
+    const overview = getStudentsPaymentOverview();
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ success: true, ...overview }));
+    return;
+  }
+
   // Ariza yuborgan o'quvchini mos guruhga avtomatik qo'shish yordamchisi
   function autoAssignStudentToGroup({ name, phone, parentPhone, course, preferredTime, chatId: dataChatId }) {
     if (!name && !phone) return null;
@@ -1357,6 +1445,8 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
         let syncedDirectToSheet = false;
         if (sheetUrl && !data.skipSheetSync) {
           try {
+            const coursesList = loadJSON(COURSES_PATH) || [];
+            const matchedCourse = coursesList.find(c => String(c.name || '').trim().toLowerCase() === String(data.course || '').trim().toLowerCase());
             console.log('📊 Google Sheets ga yuborilmoqda...');
             const sheetRes = await fetch(sheetUrl, {
               method: 'POST',
@@ -1367,6 +1457,7 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
                 phone: data.phone,
                 parentPhone: data.parentPhone || '',
                 course: data.course,
+                amount: matchedCourse?.price || '',
                 preferredTime: data.preferredTime || 'Moslashuvchan',
                 date: data.date || new Date().toISOString()
               })
