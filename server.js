@@ -250,49 +250,61 @@ function getStudentsPaymentOverview() {
   let pendingCount = 0;
   let unpaidCount = 0;
 
+  const addStudentEntry = (rawName, rawPhone, rawParentPhone, rawCourse, rawGroupName, rawChatId) => {
+    const sp = cleanPhone(rawPhone);
+    const key = sp || String(rawName || '').trim().toLowerCase();
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+
+    const matchedReceipts = receiptsThisMonth.filter(r => {
+      const rp = cleanPhone(r.studentPhone);
+      if (sp && rp) return rp === sp || rp.endsWith(sp) || sp.endsWith(rp);
+      return String(r.studentName || '').trim().toLowerCase() === String(rawName || '').trim().toLowerCase();
+    });
+
+    const approved = matchedReceipts.find(r => r.status === 'Tasdiqlandi');
+    const latest = matchedReceipts[matchedReceipts.length - 1] || null;
+    let paymentStatus = "To'lanmadi";
+    if (approved) {
+      paymentStatus = "To'landi";
+      paidCount++;
+    } else if (latest && latest.status === 'Kutilmoqda') {
+      paymentStatus = 'Kutilmoqda';
+      pendingCount++;
+    } else if (latest && latest.status === 'Rad etildi') {
+      paymentStatus = 'Rad etildi';
+      unpaidCount++;
+    } else {
+      unpaidCount++;
+    }
+
+    const matchedCourse = courses.find(c => String(c.name || '').trim().toLowerCase() === String(rawCourse || '').trim().toLowerCase());
+    const chatId = rawChatId || findStudentChatId(rawPhone, users);
+    students.push({
+      name: rawName || "O'quvchi",
+      phone: rawPhone || '',
+      parentPhone: rawParentPhone || '',
+      groupName: rawGroupName || rawCourse || 'Guruh',
+      course: rawCourse || rawGroupName || 'Kurs',
+      amount: approved?.amount || latest?.amount || matchedCourse?.price || '',
+      status: paymentStatus,
+      receiptId: approved?.receiptId || latest?.receiptId || null,
+      chatId
+    });
+  };
+
   groups.forEach(g => {
     (g.students || []).forEach(s => {
-      const sp = cleanPhone(s.phone);
-      const key = sp || String(s.name || '').trim().toLowerCase();
-      if (!key || seen.has(key)) return;
-      seen.add(key);
-
-      const matchedReceipts = receiptsThisMonth.filter(r => {
-        const rp = cleanPhone(r.studentPhone);
-        if (sp && rp) return rp === sp || rp.endsWith(sp) || sp.endsWith(rp);
-        return String(r.studentName || '').trim().toLowerCase() === String(s.name || '').trim().toLowerCase();
-      });
-
-      const approved = matchedReceipts.find(r => r.status === 'Tasdiqlandi');
-      const latest = matchedReceipts[matchedReceipts.length - 1] || null;
-      let paymentStatus = "To'lanmadi";
-      if (approved) {
-        paymentStatus = "To'landi";
-        paidCount++;
-      } else if (latest && latest.status === 'Kutilmoqda') {
-        paymentStatus = 'Kutilmoqda';
-        pendingCount++;
-      } else if (latest && latest.status === 'Rad etildi') {
-        paymentStatus = 'Rad etildi';
-        unpaidCount++;
-      } else {
-        unpaidCount++;
-      }
-
-      const matchedCourse = courses.find(c => String(c.name || '').trim().toLowerCase() === String(g.course || '').trim().toLowerCase());
-      const chatId = s.chatId || findStudentChatId(s.phone, users);
-      students.push({
-        name: s.name || "O'quvchi",
-        phone: s.phone || '',
-        parentPhone: s.parentPhone || '',
-        groupName: g.name || g.course || 'Guruh',
-        course: g.course || g.name || 'Kurs',
-        amount: approved?.amount || latest?.amount || matchedCourse?.price || '',
-        status: paymentStatus,
-        receiptId: approved?.receiptId || latest?.receiptId || null,
-        chatId
-      });
+      addStudentEntry(s.name, s.phone, s.parentPhone, g.course || g.name, g.name || g.course, s.chatId);
     });
+  });
+
+  // Guruhga tushmay qolgan asosiy kurs lidlarini ham kiritish
+  const leads = loadJSON(LEADS_PATH) || [];
+  leads.forEach(l => {
+    const lc = String(l.course || '').toLowerCase();
+    if (lc.includes('mock exam')) return;
+    addStudentEntry(l.name, l.phone, l.parentPhone, l.course, l.course, l.chatId);
   });
 
   return {
@@ -304,6 +316,26 @@ function getStudentsPaymentOverview() {
     students,
     unpaidStudents: students.filter(st => st.status !== "To'landi")
   };
+}
+
+/**
+ * Barcha o'quvchilarni (To'landi / To'lanmadi holati bilan) Google Sheets 'O'quvchilar va to'lovlar' varag'iga sinxronlaydi.
+ */
+async function syncStudentsPaymentsToSheet() {
+  const overview = getStudentsPaymentOverview();
+  if (!overview.students || overview.students.length === 0) return { ok: true, count: 0 };
+  const ok = await storage.pushToSheets({
+    action: 'sync_all_student_payments',
+    students: overview.students.map(s => ({
+      name: s.name,
+      phone: s.phone,
+      course: s.course || s.groupName,
+      groupName: s.groupName,
+      amount: s.amount || '',
+      status: s.status || "To'lanmadi"
+    }))
+  });
+  return { ok, count: overview.students.length };
 }
 
 /**
@@ -1340,6 +1372,14 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
     return;
   }
 
+  // 15.4 Barcha o'quvchilar to'lov holatini Google Sheets ga majburiy sinxronlash: POST /api/admin/sync-payments-sheet
+  if (req.method === 'POST' && pathname === '/api/admin/sync-payments-sheet') {
+    const result = await syncStudentsPaymentsToSheet();
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ success: !!result.ok, ...result }));
+    return;
+  }
+
   // Ariza yuborgan o'quvchini mos guruhga avtomatik qo'shish yordamchisi
   function autoAssignStudentToGroup({ name, phone, parentPhone, course, preferredTime, chatId: dataChatId }) {
     if (!name && !phone) return null;
@@ -1441,33 +1481,33 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
         // O'quvchini guruhga AVTOMATIK qo'shish (ustoz qo'lda qo'shib o'tirmaydi)
         const assignedGroup = autoAssignStudentToGroup(data);
 
-        const sheetUrl = cfgNow.google_sheet_url;
+        const coursesList = loadJSON(COURSES_PATH) || [];
+        const matchedCourse = coursesList.find(c => String(c.name || '').trim().toLowerCase() === String(data.course || '').trim().toLowerCase());
         let syncedDirectToSheet = false;
-        if (sheetUrl && !data.skipSheetSync) {
-          try {
-            const coursesList = loadJSON(COURSES_PATH) || [];
-            const matchedCourse = coursesList.find(c => String(c.name || '').trim().toLowerCase() === String(data.course || '').trim().toLowerCase());
-            console.log('📊 Google Sheets ga yuborilmoqda...');
-            const sheetRes = await fetch(sheetUrl, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                action: data.action || 'enrollment',
-                name: data.name,
-                phone: data.phone,
-                parentPhone: data.parentPhone || '',
-                course: data.course,
-                amount: matchedCourse?.price || '',
-                preferredTime: data.preferredTime || 'Moslashuvchan',
-                date: data.date || new Date().toISOString()
-              })
-            });
-            const sheetTxt = await sheetRes.text();
-            syncedDirectToSheet = sheetRes.ok;
-            console.log('✅ Google Sheets muvaffaqiyatli qabul qildi:', sheetRes.status, sheetTxt);
-          } catch (sheetErr) {
-            console.error('❌ Google Sheets xatosi:', sheetErr.message);
-          }
+
+        if (!data.skipSheetSync) {
+          console.log('📊 Google Sheets ga yuborilmoqda...');
+          syncedDirectToSheet = await storage.pushToSheets({
+            action: data.action || 'enrollment',
+            name: data.name,
+            phone: data.phone,
+            parentPhone: data.parentPhone || '',
+            course: data.course,
+            amount: matchedCourse?.price || '',
+            preferredTime: data.preferredTime || 'Moslashuvchan',
+            date: data.date || new Date().toISOString()
+          });
+          console.log(syncedDirectToSheet ? '✅ Google Sheets muvaffaqiyatli qabul qildi' : '⚠️ Google Sheets yozilmadi');
+        } else {
+          // n8n / bot chatidan yozilganda ham O'quvchilar va to'lovlar varag'iga "To'lanmadi" sifatida qo'shamiz
+          storage.pushToSheets({
+            action: 'student_payment_upsert',
+            name: data.name,
+            phone: data.phone,
+            course: data.course || assignedGroup?.name || 'Kurs',
+            amount: matchedCourse?.price || '',
+            status: "To'lanmadi"
+          }).catch(() => {});
         }
 
         // n8n apex-lead webhookiga faqat ruxsat etilganda yoki Sheets yozilmaganda yuborish (dublikat bo'lmasligi uchun)
@@ -1544,7 +1584,9 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log(`🚀 Apex Academy Master Tizim Serveri Ishga Tushdi!`);
   console.log(`👉 Lokal manzil: http://localhost:${PORT}`);
   console.log(`===============================================`);
-  storage.syncAllFromSheets(true);
+  storage.syncAllFromSheets(true).then(() => {
+    syncStudentsPaymentsToSheet().catch(() => {});
+  });
   setTimeout(runScheduledJobs, 15000);
   setInterval(runScheduledJobs, 60 * 60 * 1000);
 });

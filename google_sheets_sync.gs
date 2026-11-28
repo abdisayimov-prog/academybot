@@ -258,15 +258,32 @@ function doPost(e) {
   }
 
   // 4. To'lov holati yangilanishi -> O'quvchilar va to'lovlar varag'i
+  if (action === "sync_all_student_payments" && Array.isArray(data.students)) {
+    data.students.forEach(function(st) {
+      var preserve = String(st.status || "To'lanmadi") === "To'lanmadi";
+      upsertStudentPaymentRow(ss, now, {
+        name: st.name || "",
+        phone: st.phone || "",
+        course: st.course || st.groupName || "",
+        amount: st.amount || "",
+        status: st.status || "To'lanmadi"
+      }, preserve);
+    });
+    return ContentService
+      .createTextOutput(JSON.stringify({ status: "success", synced: data.students.length }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
   if (action === "payment_verified" || action === "payment_pending" || action === "payment_rejected" || action === "student_payment_upsert") {
     var defaultSt = action === "payment_verified" ? "To'landi" : (action === "payment_pending" ? "Kutilmoqda" : (action === "payment_rejected" ? "Rad etildi" : "To'lanmadi"));
+    var preservePaid = action === "student_payment_upsert";
     upsertStudentPaymentRow(ss, now, {
       name: data.name || "",
       phone: data.phone || "",
       course: data.course || "",
       amount: data.amount || "",
       status: data.status || defaultSt
-    }, false);
+    }, preservePaid);
     return ContentService
       .createTextOutput(JSON.stringify({ status: "success" }))
       .setMimeType(ContentService.MimeType.JSON);
