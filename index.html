@@ -97,8 +97,9 @@
   <header class="sticky top-0 z-40 bg-slate-950/80 backdrop-blur-md border-b border-white/5 px-4 py-3">
     <div class="flex items-center justify-between">
       <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-2xl gradient-brand flex items-center justify-center text-white text-xl font-extrabold shadow-lg shadow-indigo-500/25">
-          <i class="fa-solid fa-graduation-cap"></i>
+        <div class="w-10 h-10 rounded-2xl gradient-brand flex items-center justify-center text-white text-xl font-extrabold shadow-lg shadow-indigo-500/25 overflow-hidden">
+          <img id="centerLogoImg" class="w-full h-full object-cover hidden" alt="Logo">
+          <i id="centerLogoFallback" class="fa-solid fa-graduation-cap"></i>
         </div>
         <div>
           <div class="flex items-center gap-2">
@@ -591,6 +592,22 @@
               Markaz nomi, shiori, manzili va aloqa raqamini kiriting — butun ilova va xabarnomalar avtomatik shu brendga moslanadi:
             </p>
             <form id="centerSettingsForm" onsubmit="saveCenterSettings(event)" class="space-y-2">
+              <div class="flex items-center gap-3 p-2.5 rounded-xl bg-slate-900/80 border border-white/10">
+                <div class="w-11 h-11 rounded-xl gradient-brand flex items-center justify-center text-white text-lg overflow-hidden flex-shrink-0">
+                  <img id="settingCenterLogoPreview" class="w-full h-full object-cover hidden" alt="Logo preview">
+                  <i id="settingCenterLogoFallback" class="fa-solid fa-graduation-cap"></i>
+                </div>
+                <div class="flex-1 min-w-0 space-y-1.5">
+                  <div class="flex items-center gap-1.5">
+                    <label for="settingCenterLogoFile" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-[11px] font-bold text-white cursor-pointer active:scale-95">
+                      <i class="fa-solid fa-image mr-1"></i> Logo Yuklash
+                    </label>
+                    <input type="file" id="settingCenterLogoFile" accept="image/*" onchange="handleCenterLogoSelect(event)" class="hidden">
+                    <button type="button" onclick="clearCenterLogo()" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-300 font-semibold">Standart</button>
+                  </div>
+                  <input type="text" id="settingCenterLogoUrl" placeholder="yoki rasm havolasi (https://...)" oninput="previewCenterLogoValue(this.value)" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[10px] text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+                </div>
+              </div>
               <div class="grid grid-cols-2 gap-2">
                 <input type="text" id="settingCenterName" required placeholder="Markaz nomi" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
                 <input type="text" id="settingCenterTagline" placeholder="Shior (masalan: Bilim Maskani)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
@@ -1227,9 +1244,66 @@
       center_tagline: 'Bilim va Kelajak Maskani',
       center_address: '',
       center_phone: '',
+      center_logo: '',
       channel_username: '',
       bot_username: ''
     };
+    let pendingCenterLogoData = null;
+
+    function renderLogoSlot(imgId, fallbackId, logoSrc) {
+      const img = document.getElementById(imgId);
+      const fb = document.getElementById(fallbackId);
+      if (!img || !fb) return;
+      if (logoSrc) {
+        img.src = logoSrc;
+        img.classList.remove('hidden');
+        fb.classList.add('hidden');
+      } else {
+        img.removeAttribute('src');
+        img.classList.add('hidden');
+        fb.classList.remove('hidden');
+      }
+    }
+
+    function previewCenterLogoValue(val) {
+      pendingCenterLogoData = (val || '').trim();
+      renderLogoSlot('settingCenterLogoPreview', 'settingCenterLogoFallback', pendingCenterLogoData);
+    }
+
+    function clearCenterLogo() {
+      pendingCenterLogoData = '';
+      const urlIn = document.getElementById('settingCenterLogoUrl');
+      const fileIn = document.getElementById('settingCenterLogoFile');
+      if (urlIn) urlIn.value = '';
+      if (fileIn) fileIn.value = '';
+      renderLogoSlot('settingCenterLogoPreview', 'settingCenterLogoFallback', '');
+    }
+
+    function handleCenterLogoSelect(e) {
+      const file = e?.target?.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function() {
+        const img = new Image();
+        img.onload = function() {
+          const maxDim = 160;
+          const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          let dataUrl = canvas.toDataURL('image/png');
+          if (dataUrl.length > 35000) dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+          pendingCenterLogoData = dataUrl;
+          const urlIn = document.getElementById('settingCenterLogoUrl');
+          if (urlIn) urlIn.value = 'Yuklangan rasm (saqlashga tayyor)';
+          renderLogoSlot('settingCenterLogoPreview', 'settingCenterLogoFallback', dataUrl);
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
 
     function applyCenterSettings(cfg = {}) {
       centerSettings = { ...centerSettings, ...cfg };
@@ -1237,8 +1311,13 @@
       const cTag = centerSettings.center_tagline || 'Bilim va Kelajak Maskani';
       const cAddr = centerSettings.center_address || '';
       const cPhone = centerSettings.center_phone || '';
+      const cLogo = centerSettings.center_logo || '';
+      pendingCenterLogoData = cLogo;
 
       document.title = `${cName} | Telegram Mini App`;
+      renderLogoSlot('centerLogoImg', 'centerLogoFallback', cLogo);
+      renderLogoSlot('settingCenterLogoPreview', 'settingCenterLogoFallback', cLogo);
+
       const brandEl = document.getElementById('centerBrandTitle');
       if (brandEl) brandEl.textContent = cName;
       const heroEl = document.getElementById('heroCenterTitle');
@@ -1259,11 +1338,13 @@
       const sAddrIn = document.getElementById('settingCenterAddress');
       const sPhoneIn = document.getElementById('settingCenterPhone');
       const sChanIn = document.getElementById('settingCenterChannel');
+      const sLogoUrlIn = document.getElementById('settingCenterLogoUrl');
       if (sNameIn) sNameIn.value = cName;
       if (sTagIn) sTagIn.value = cTag;
       if (sAddrIn) sAddrIn.value = cAddr;
       if (sPhoneIn) sPhoneIn.value = cPhone;
       if (sChanIn) sChanIn.value = centerSettings.channel_username || '';
+      if (sLogoUrlIn) sLogoUrlIn.value = cLogo && !cLogo.startsWith('data:') ? cLogo : (cLogo ? 'Saqlangan logo rasmi' : '');
     }
 
     async function loadCenterSettings() {
@@ -1282,12 +1363,17 @@
         btn.innerHTML = '<i class="fa-solid fa-spinner animate-spin"></i> Saqlanmoqda...';
       }
       try {
+        const urlText = document.getElementById('settingCenterLogoUrl')?.value?.trim() || '';
+        const logoToSave = pendingCenterLogoData !== null
+          ? pendingCenterLogoData
+          : (urlText.startsWith('http') || urlText.startsWith('data:') ? urlText : '');
         const payload = {
           center_name: document.getElementById('settingCenterName')?.value?.trim(),
           center_tagline: document.getElementById('settingCenterTagline')?.value?.trim(),
           center_address: document.getElementById('settingCenterAddress')?.value?.trim(),
           center_phone: document.getElementById('settingCenterPhone')?.value?.trim(),
-          channel_username: document.getElementById('settingCenterChannel')?.value?.trim()
+          channel_username: document.getElementById('settingCenterChannel')?.value?.trim(),
+          center_logo: logoToSave
         };
         const res = await fetch('/api/settings/center', {
           method: 'POST',

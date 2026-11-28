@@ -1250,6 +1250,7 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
       center_tagline: cfg.center_tagline,
       center_address: cfg.center_address,
       center_phone: cfg.center_phone,
+      center_logo: cfg.center_logo || '',
       admin_name: cfg.admin_name,
       bot_username: cfg.bot_username
     }));
@@ -1268,6 +1269,15 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
         if (typeof data.center_address === 'string' && data.center_address.trim()) updates.center_address = data.center_address.trim();
         if (typeof data.center_phone === 'string' && data.center_phone.trim()) updates.center_phone = data.center_phone.trim();
         if (typeof data.channel_username === 'string') updates.channel_username = storage.normalizeChannelTarget(data.channel_username);
+        if (typeof data.center_logo === 'string') {
+          const logoVal = data.center_logo.trim();
+          if (logoVal.length > 42000) {
+            res.writeHead(400, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ success: false, error: 'Logo hajmi juda katta, kichikroq rasm tanlang' }));
+            return;
+          }
+          updates.center_logo = logoVal;
+        }
         saveConfig(updates);
         const cfg = getConfig();
         res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -1277,7 +1287,8 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
           center_name: cfg.center_name,
           center_tagline: cfg.center_tagline,
           center_address: cfg.center_address,
-          center_phone: cfg.center_phone
+          center_phone: cfg.center_phone,
+          center_logo: cfg.center_logo || ''
         }));
       } catch (e) {
         res.writeHead(400, { 'Content-Type': 'application/json' });
