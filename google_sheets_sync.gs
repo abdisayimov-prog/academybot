@@ -73,19 +73,42 @@ function readCoursesFromSheet(ss) {
   return courses;
 }
 
+const STATE_CHUNK_SIZE = 38000;
+
 function readAppState(ss) {
   var sheet = ss.getSheetByName(SHEET_STATE);
   if (!sheet) return {};
   var values = sheet.getDataRange().getValues();
   var state = {};
+  var chunkBuckets = {};
+
   for (var i = 1; i < values.length; i++) {
     var k = String(values[i][0] || "").trim();
     var v = String(values[i][1] || "");
     if (!k) continue;
+
+    var chunkMatch = k.match(/^(.+?)#(\d+)$/);
+    if (chunkMatch) {
+      var baseKey = chunkMatch[1];
+      var idx = Number(chunkMatch[2]);
+      if (!chunkBuckets[baseKey]) chunkBuckets[baseKey] = [];
+      chunkBuckets[baseKey][idx] = v;
+      continue;
+    }
+
     try {
       state[k] = JSON.parse(v);
     } catch (e) {}
   }
+
+  for (var base in chunkBuckets) {
+    if (!Object.prototype.hasOwnProperty.call(chunkBuckets, base)) continue;
+    var joined = chunkBuckets[base].join("");
+    try {
+      state[base] = JSON.parse(joined);
+    } catch (e) {}
+  }
+
   return state;
 }
 
@@ -95,14 +118,27 @@ function writeAppStateKey(ss, key, value) {
   var jsonStr = JSON.stringify(value);
   var nowStr = new Date().toISOString();
 
-  for (var i = 1; i < values.length; i++) {
-    if (String(values[i][0]).trim() === key) {
-      sheet.getRange(i + 1, 2).setValue(jsonStr);
-      sheet.getRange(i + 1, 3).setValue(nowStr);
-      return;
+  // Eski qatorlarni (ham oddiy, ham bo'laklangan #0, #1...) tozalaymiz
+  var prefix = key + "#";
+  for (var r = values.length - 1; r >= 1; r--) {
+    var rowKey = String(values[r][0] || "").trim();
+    if (rowKey === key || rowKey.indexOf(prefix) === 0) {
+      sheet.deleteRow(r + 1);
     }
   }
-  sheet.appendRow([key, jsonStr, nowStr]);
+
+  if (jsonStr.length <= STATE_CHUNK_SIZE) {
+    sheet.appendRow([key, jsonStr, nowStr]);
+    return;
+  }
+
+  // 500+ o'quvchi uchun 50 000 belgilik katak limitidan oshmaslik uchun bo'laklab yozamiz
+  var partIndex = 0;
+  for (var offset = 0; offset < jsonStr.length; offset += STATE_CHUNK_SIZE) {
+    var chunk = jsonStr.slice(offset, offset + STATE_CHUNK_SIZE);
+    sheet.appendRow([key + "#" + partIndex, chunk, nowStr]);
+    partIndex++;
+  }
 }
 
 function normalizeDigits(p) {

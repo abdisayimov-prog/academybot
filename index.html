@@ -245,7 +245,7 @@
           <i class="fa-solid fa-phone text-[10px]"></i> ...
         </p>
         <div class="grid grid-cols-2 gap-2">
-          <a id="centerPhoneLink" href="tel:+998959011445" class="py-2.5 px-3 bg-slate-800/90 hover:bg-slate-800 rounded-xl text-center text-xs font-semibold text-slate-200 border border-white/5 flex items-center justify-center gap-2 active:scale-95">
+          <a id="centerPhoneLink" href="#" class="py-2.5 px-3 bg-slate-800/90 hover:bg-slate-800 rounded-xl text-center text-xs font-semibold text-slate-200 border border-white/5 flex items-center justify-center gap-2 active:scale-95">
             <i class="fa-solid fa-phone text-emerald-400"></i> Qo'ng'iroq
           </a>
           <button onclick="openTelegramBot()" class="py-2.5 px-3 bg-indigo-600/20 hover:bg-indigo-600/30 rounded-xl text-center text-xs font-semibold text-indigo-300 border border-indigo-500/30 flex items-center justify-center gap-2 active:scale-95">
@@ -370,6 +370,26 @@
 
       <!-- VIEW B: USTOZ VA ADMIN BOSHQARUV PANELI -->
       <div id="viewTeacher" class="hidden space-y-4">
+
+        <!-- HIMOYA KODI (PIN) QULFI -->
+        <div id="teacherPinLockView" class="glass-card rounded-2xl p-5 border border-indigo-500/30 shadow-xl space-y-3 text-center">
+          <div class="w-12 h-12 mx-auto rounded-2xl bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-xl text-indigo-400">
+            <i class="fa-solid fa-shield-halved"></i>
+          </div>
+          <div>
+            <h4 id="pinLockTitle" class="text-sm font-bold text-white">Panelga Kirish — Himoya Kodi</h4>
+            <p id="pinLockSubtitle" class="text-[11px] text-slate-400 mt-1">Ustoz yoki Admin panelini ochish uchun maxsus himoya kodini kiriting:</p>
+          </div>
+          <form id="panelPinForm" onsubmit="handlePanelPinSubmit(event)" class="space-y-2.5 max-w-xs mx-auto">
+            <input type="password" id="panelPinInput" inputmode="numeric" minlength="4" maxlength="12" required placeholder="••••" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-center text-base font-mono tracking-widest text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+            <div id="panelPinError" class="hidden text-[11px] text-rose-400 font-semibold"></div>
+            <button type="submit" id="btnPanelPinSubmit" class="w-full py-2.5 rounded-xl gradient-brand text-white font-bold text-xs shadow-md active:scale-95 flex items-center justify-center gap-1.5">
+              <i class="fa-solid fa-unlock-keyhole"></i> <span id="btnPanelPinLabel">Panelni Ochish</span>
+            </button>
+          </form>
+        </div>
+
+        <div id="teacherDashboardContent" class="hidden space-y-4">
         
         <!-- Teacher Profile Header -->
         <div class="glass-card rounded-2xl p-4 border border-indigo-500/30">
@@ -439,6 +459,7 @@
               <i class="fa-solid fa-rotate-right"></i> Yangilash
             </button>
           </div>
+          <input type="search" id="leadsSearchInput" oninput="renderTeacherLeadsList()" placeholder="🔍 Lid qidirish (ism, telefon, kurs)..." class="w-full bg-slate-900 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
 
           <div id="leadsListContainer" class="space-y-2.5">
             <div class="p-4 text-center text-xs text-slate-400">Yuklanmoqda...</div>
@@ -640,6 +661,9 @@
                 <input type="tel" id="newTeacherPhone" required placeholder="+998 90 123 45 67" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
                 <input type="text" id="newTeacherGroup" required placeholder="Guruh (masalan: IELTS 18:30)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
               </div>
+              <div>
+                <input type="text" id="newTeacherPin" minlength="4" maxlength="12" placeholder="Ustoz himoya kodi (4-8 raqam, bo'sh qoldirsa avto yaratiladi)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-mono placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+              </div>
               <button type="submit" class="w-full py-2.5 rounded-xl gradient-brand text-white font-bold text-xs shadow-md active:scale-95 flex items-center justify-center gap-1.5">
                 <i class="fa-solid fa-plus"></i> O'qituvchini Saqlash
               </button>
@@ -833,6 +857,7 @@
                 <i class="fa-solid fa-rotate-right"></i>
               </button>
             </div>
+            <input type="search" id="paymentsSearchInput" oninput="renderAdminStudentsPayments()" placeholder="🔍 O'quvchi qidirish (ism, telefon, guruh)..." class="w-full bg-slate-900 border border-slate-700/80 rounded-xl px-3 py-1.5 text-xs text-white placeholder-slate-500 mb-2 focus:outline-none focus:border-indigo-500">
             <div class="grid grid-cols-3 gap-1.5 mb-2.5 text-[11px]">
               <button onclick="setStudentPaymentFilter('all', this)" class="pay-filter-btn py-1.5 rounded-lg bg-indigo-600 text-white font-bold">Barchasi</button>
               <button onclick="setStudentPaymentFilter('paid', this)" class="pay-filter-btn py-1.5 rounded-lg bg-slate-800 text-slate-300 font-semibold">To'lagan ✅</button>
@@ -956,7 +981,26 @@
               </button>
             </form>
           </div>
+
+          <!-- Panel Himoya Kodlari (Admin & Ustoz xavfsizligi) -->
+          <div class="glass-card rounded-2xl p-4 border border-rose-500/20 shadow-lg">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-white mb-1 flex items-center gap-1.5">
+              <i class="fa-solid fa-shield-halved text-rose-400"></i> Panel Himoya Kodlari (PIN)
+            </h4>
+            <p class="text-[11px] text-slate-400 mb-2.5 leading-relaxed">
+              Admin va Ustoz panellariga ruxsatsiz kirishdan himoyalovchi maxfiy kodlarni shu yerdan yangilang:
+            </p>
+            <form id="adminPinChangeForm" onsubmit="savePanelPins(event)" class="space-y-2">
+              <input type="password" id="settingAdminPinInput" minlength="4" maxlength="12" placeholder="Yangi Admin himoya kodi (4-12 belgi)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-mono placeholder-slate-500 focus:outline-none focus:border-rose-500">
+              <input type="password" id="settingTeacherDefaultPinInput" maxlength="12" placeholder="Umumiy ustoz kodi (ixtiyoriy, har ustozda alohida ham bor)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-mono placeholder-slate-500 focus:outline-none focus:border-rose-500">
+              <button type="submit" id="btnSavePanelPins" class="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs shadow-md active:scale-95 flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-lock"></i> Himoya Kodlarini Saqlash
+              </button>
+            </form>
+          </div>
         </div>
+
+        </div><!-- /#teacherDashboardContent -->
 
       </div>
 
@@ -975,7 +1019,7 @@
           </div>
           <div>
             <h4 class="text-xs font-bold text-white flex items-center gap-1.5">
-              Apex AI Maslahatchi
+              <span id="aiHeaderTitle">AI Maslahatchi</span>
               <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block animate-pulse"></span>
             </h4>
             <p class="text-[10px] text-slate-400">24/7 onlayn konsultatsiya</p>
@@ -1323,6 +1367,32 @@
     let currentLang = 'uz';
     let currentUserRole = 'student'; // 'student' or 'teacher'
     let currentTeacherData = null;
+    let currentIsAdmin = false;
+    let panelAuthInfo = { hasAdminPin: true, needsPinSetup: false };
+    let panelAuthToken = sessionStorage.getItem('panel_auth_token') || '';
+
+    const _origFetch = window.fetch.bind(window);
+    window.fetch = async function(input, init = {}) {
+      const urlStr = typeof input === 'string' ? input : (input?.url || '');
+      const nextInit = { ...init };
+      if (urlStr.startsWith('/api/')) {
+        const headers = new Headers(init.headers || {});
+        if (panelAuthToken && !headers.has('Authorization')) {
+          headers.set('Authorization', `Bearer ${panelAuthToken}`);
+        }
+        if (tg?.initData && !headers.has('X-Telegram-Init-Data')) {
+          headers.set('X-Telegram-Init-Data', tg.initData);
+        }
+        nextInit.headers = headers;
+      }
+      const res = await _origFetch(input, nextInit);
+      if (res.status === 401 && urlStr.startsWith('/api/') && !urlStr.startsWith('/api/auth/')) {
+        panelAuthToken = '';
+        sessionStorage.removeItem('panel_auth_token');
+        if (typeof lockTeacherDashboard === 'function') lockTeacherDashboard();
+      }
+      return res;
+    };
 
     // URL parametrlarni o'qish (Telegram bot kontakt yuborganda bergan parametrlar)
     const urlParams = new URLSearchParams(window.location.search);
@@ -1457,6 +1527,8 @@
       if (phoneLinkEl && cPhone) phoneLinkEl.href = `tel:${cPhone.replace(/[^+\d]/g, '')}`;
       const aiWelcomeEl = document.getElementById('aiWelcomeCenter');
       if (aiWelcomeEl) aiWelcomeEl.textContent = `${cName} AI maslahatchisi`;
+      const aiHeaderEl = document.getElementById('aiHeaderTitle');
+      if (aiHeaderEl) aiHeaderEl.textContent = `${cName} AI Maslahatchi`;
       const ticketVenueEl = document.getElementById('ticketVenue');
       if (ticketVenueEl) ticketVenueEl.textContent = `${cName}${cAddr ? ' (' + cAddr + ')' : ''}`;
 
@@ -1691,8 +1763,12 @@
         const query = `?phone=${encodeURIComponent(paramPhone || '')}&chatId=${encodeURIComponent(userChatId)}`;
         const res = await fetch(`/api/check-role${query}`);
         const data = await res.json();
-        if (data.isTeacher) {
-          setupTeacherRole(data.teacher, data.isAdmin);
+        panelAuthInfo = {
+          hasAdminPin: !!data.hasAdminPin,
+          needsPinSetup: !!data.needsPinSetup
+        };
+        if (data.isTeacher || paramRole === 'teacher' || paramRole === 'admin') {
+          setupTeacherRole(data.teacher || { name: paramName || 'Ustoz / Admin', role: 'Panel', assignedCourse: '' }, !!data.isAdmin, data);
           await Promise.allSettled([fetchCourses(), fetchMockSlots()]);
           applyDeepLinkAction();
           return;
@@ -1705,9 +1781,149 @@
       applyDeepLinkAction();
     });
 
-    function setupTeacherRole(teacher, isAdmin) {
+    function lockTeacherDashboard() {
+      const lockView = document.getElementById('teacherPinLockView');
+      const dash = document.getElementById('teacherDashboardContent');
+      const titleEl = document.getElementById('pinLockTitle');
+      const subEl = document.getElementById('pinLockSubtitle');
+      const btnLbl = document.getElementById('btnPanelPinLabel');
+      const errEl = document.getElementById('panelPinError');
+      if (errEl) errEl.classList.add('hidden');
+      if (lockView) lockView.classList.remove('hidden');
+      if (dash) dash.classList.add('hidden');
+
+      if (panelAuthInfo.needsPinSetup) {
+        if (titleEl) titleEl.textContent = 'Admin Himoya Kodini Yarating';
+        if (subEl) subEl.textContent = 'Birinchi kirish! Panelni himoyalash uchun 4-12 ta belgidan iborat maxfiy kod o\'rnating:';
+        if (btnLbl) btnLbl.textContent = 'Kodni Saqlash va Kirish';
+      } else {
+        if (titleEl) titleEl.textContent = 'Panelga Kirish — Himoya Kodi';
+        if (subEl) subEl.textContent = 'Ustoz yoki Admin panelini ochish uchun himoya kodini kiriting:';
+        if (btnLbl) btnLbl.textContent = 'Panelni Ochish';
+      }
+    }
+
+    function unlockTeacherDashboard() {
+      const lockView = document.getElementById('teacherPinLockView');
+      const dash = document.getElementById('teacherDashboardContent');
+      if (lockView) lockView.classList.add('hidden');
+      if (dash) dash.classList.remove('hidden');
+
+      const btnTeachers = document.getElementById('btnSubTabTeachers');
+      const btnSettings = document.getElementById('btnSubTabSettings');
+      const btnDirector = document.getElementById('btnSubTabDirector');
+      [btnTeachers, btnSettings, btnDirector].forEach(b => {
+        if (!b) return;
+        if (currentIsAdmin) b.classList.remove('hidden');
+        else b.classList.add('hidden');
+      });
+
+      fetchTeacherLeads();
+      fetchTeacherGroups();
+      fetchMockSlots();
+      if (currentIsAdmin) fetchTeachersList();
+    }
+
+    async function handlePanelPinSubmit(e) {
+      e.preventDefault();
+      const pinInput = document.getElementById('panelPinInput');
+      const errEl = document.getElementById('panelPinError');
+      const btn = document.getElementById('btnPanelPinSubmit');
+      const pin = (pinInput?.value || '').trim();
+      if (!pin || pin.length < 4) {
+        if (errEl) { errEl.textContent = 'Kamida 4 ta belgi kiriting'; errEl.classList.remove('hidden'); }
+        return;
+      }
+      if (errEl) errEl.classList.add('hidden');
+      if (btn) btn.disabled = true;
+
+      const userChatId = tg?.initDataUnsafe?.user?.id || '';
+      const endpoint = panelAuthInfo.needsPinSetup ? '/api/auth/set-pin' : '/api/auth/verify-pin';
+      try {
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            pin,
+            phone: currentTeacherData?.phone || paramPhone || '',
+            chatId: userChatId,
+            initData: tg?.initData || ''
+          })
+        });
+        const data = await res.json();
+        if (res.ok && data.success && data.token) {
+          panelAuthToken = data.token;
+          sessionStorage.setItem('panel_auth_token', panelAuthToken);
+          panelAuthInfo.needsPinSetup = false;
+          panelAuthInfo.hasAdminPin = true;
+          currentIsAdmin = !!data.isAdmin;
+          if (data.teacher) {
+            currentTeacherData = data.teacher;
+            document.getElementById('dashTeacherName').textContent = data.teacher.name;
+            document.getElementById('dashTeacherRole').textContent = data.teacher.role;
+            const cName = data.teacher.assignedCourse || 'IELTS Intensive';
+            document.getElementById('dashTeacherCourse').textContent = cName;
+            document.getElementById('currentCourseLabel').textContent = cName;
+            if (!currentIsAdmin && cName) filterTeacherCoursesOnly(cName);
+          }
+          if (pinInput) pinInput.value = '';
+          unlockTeacherDashboard();
+        } else {
+          if (errEl) {
+            errEl.textContent = data.message || 'Himoya kodi noto\'g\'ri';
+            errEl.classList.remove('hidden');
+          }
+        }
+      } catch (err) {
+        if (errEl) {
+          errEl.textContent = 'Server bilan aloqa xatosi';
+          errEl.classList.remove('hidden');
+        }
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function savePanelPins(e) {
+      e.preventDefault();
+      const adminPin = document.getElementById('settingAdminPinInput')?.value?.trim() || '';
+      const teacherDefaultPin = document.getElementById('settingTeacherDefaultPinInput')?.value?.trim() || '';
+      if (!adminPin && !teacherDefaultPin) {
+        return alert('Yangilash uchun kamida bitta himoya kodini kiriting');
+      }
+      const btn = document.getElementById('btnSavePanelPins');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch('/api/auth/change-pin', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ...(adminPin ? { admin_pin: adminPin } : {}),
+            teacher_default_pin: teacherDefaultPin
+          })
+        });
+        const data = await res.json();
+        if (data.success) {
+          document.getElementById('adminPinChangeForm')?.reset();
+          alert('✅ Panel himoya kodlari muvaffaqiyatli yangilandi!');
+        } else {
+          alert('❌ Xato: ' + (data.message || 'Saqlanmadi'));
+        }
+      } catch (err) {
+        alert('Server bilan aloqa xatosi');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    function setupTeacherRole(teacher, isAdmin, authInfo = {}) {
       currentUserRole = 'teacher';
       currentTeacherData = teacher;
+      currentIsAdmin = !!isAdmin;
+      panelAuthInfo = {
+        hasAdminPin: authInfo.hasAdminPin !== undefined ? !!authInfo.hasAdminPin : true,
+        needsPinSetup: !!authInfo.needsPinSetup
+      };
 
       document.getElementById('roleBadge').innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-indigo-400 mr-1 animate-ping"></span> Ustoz Paneli';
       document.getElementById('roleBadge').className = 'inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20';
@@ -1719,25 +1935,16 @@
       document.getElementById('dashTeacherCourse').textContent = courseName;
       document.getElementById('currentCourseLabel').textContent = courseName;
 
-      // O'qituvchi bo'lganda Kurslar sahifasida BEGONA KURSLARNI YASHIRISH (Faqat o'z kursi ko'rinadi)
-      if (!isAdmin) {
+      if (!currentIsAdmin && courseName) {
         filterTeacherCoursesOnly(courseName);
       }
 
-      // Bosh admin bo'lmasa "Ustozlar" va "Sozlamalar" boshqaruvini yashirish, admin bo'lsa ko'rsatish
-      const btnTeachers = document.getElementById('btnSubTabTeachers');
-      const btnSettings = document.getElementById('btnSubTabSettings');
-      [btnTeachers, btnSettings].forEach(b => {
-        if (!b) return;
-        if (isAdmin) b.classList.remove('hidden');
-        else b.classList.add('hidden');
-      });
-
-      // To'g'ridan-to'g'ri Ustoz Dashboardiga o'tkazish
       switchCabinetRole('teacher');
-      fetchTeacherLeads();
-      fetchTeacherGroups();
-      if (isAdmin) fetchTeachersList();
+      if (panelAuthToken) {
+        unlockTeacherDashboard();
+      } else {
+        lockTeacherDashboard();
+      }
     }
 
     // O'qituvchiga faqat o'z kursini ko'rsatish
@@ -1855,6 +2062,9 @@
 
     function handleTeacherLogout() {
       if (tg?.HapticFeedback) tg.HapticFeedback.selectionChanged();
+      panelAuthToken = '';
+      sessionStorage.removeItem('panel_auth_token');
+      lockTeacherDashboard();
       switchCabinetRole('student');
     }
 
@@ -1888,6 +2098,9 @@
       if (active.onOpen) active.onOpen();
     }
 
+    let cachedTeacherLeads = [];
+    let showAllLeadsFlag = false;
+
     // Fetch live leads for Teacher Admin Panel (Filtered by Teacher's Course)
     async function fetchTeacherLeads() {
       const container = document.getElementById('leadsListContainer');
@@ -1895,47 +2108,69 @@
       container.innerHTML = '<div class="p-4 text-center text-xs text-slate-400"><i class="fa-solid fa-spinner animate-spin mr-1.5"></i> Yuklanmoqda...</div>';
 
       try {
-        const query = currentTeacherData?.phone ? `?phone=${encodeURIComponent(currentTeacherData.phone)}` : '';
-        const res = await fetch(`/api/leads${query}`);
+        const res = await fetch('/api/leads');
         const data = await res.json();
-        const leads = data.leads || [];
-
-        badge.textContent = leads.length;
-
-        if (leads.length === 0) {
-          container.innerHTML = '<div class="p-6 text-center text-xs text-slate-400">Sizning kursingiz bo\'yicha hozircha arizalar mavjud emas</div>';
-          return;
-        }
-
-        container.innerHTML = '';
-        leads.forEach((l) => {
-          const div = document.createElement('div');
-          div.className = 'p-3.5 rounded-xl bg-slate-900/90 border border-white/5 space-y-2';
-
-          const timeFormatted = l.receivedAt ? new Date(l.receivedAt).toLocaleTimeString('uz-UZ', { hour: '2-digit', minute: '2-digit' }) : '';
-          const dateFormatted = l.receivedAt ? new Date(l.receivedAt).toLocaleDateString('uz-UZ') : '';
-
-          div.innerHTML = `
-            <div class="flex items-start justify-between">
-              <div>
-                <span class="text-[10px] font-bold text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded-md border border-indigo-500/20">
-                  ${l.course || 'Kurs ko\'rsatilmagan'}
-                </span>
-                <h5 class="text-xs font-bold text-white mt-1">${l.name || 'Ism kiritilmagan'}</h5>
-              </div>
-              <span class="text-[10px] text-slate-400 font-mono">${dateFormatted} ${timeFormatted}</span>
-            </div>
-            <div class="flex items-center justify-between text-xs pt-1 border-t border-white/5 text-slate-300">
-              <span class="text-[11px]"><i class="fa-regular fa-clock text-amber-400 mr-1"></i>${l.preferredTime || 'Kechki'}</span>
-              <a href="tel:${l.phone}" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-xs font-bold flex items-center gap-1 active:scale-95">
-                <i class="fa-solid fa-phone"></i> ${l.phone || 'Qo\'ng\'iroq'}
-              </a>
-            </div>
-          `;
-          container.appendChild(div);
-        });
+        cachedTeacherLeads = data.leads || [];
+        badge.textContent = cachedTeacherLeads.length;
+        showAllLeadsFlag = false;
+        renderTeacherLeadsList();
       } catch (err) {
         container.innerHTML = '<div class="p-4 text-center text-xs text-rose-400">Lidlarni yuklashda xatolik yuz berdi</div>';
+      }
+    }
+
+    function renderTeacherLeadsList() {
+      const container = document.getElementById('leadsListContainer');
+      if (!container) return;
+      const q = (document.getElementById('leadsSearchInput')?.value || '').trim().toLowerCase();
+      const filtered = q
+        ? cachedTeacherLeads.filter(l =>
+            `${l.name || ''} ${l.phone || ''} ${l.course || ''}`.toLowerCase().includes(q)
+          )
+        : cachedTeacherLeads;
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">${q ? "Qidiruv bo'yicha ariza topilmadi" : "Sizning kursingiz bo'yicha hozircha arizalar mavjud emas"}</div>`;
+        return;
+      }
+
+      const maxLimit = showAllLeadsFlag ? filtered.length : 100;
+      const visible = filtered.slice(0, maxLimit);
+      container.innerHTML = '';
+      visible.forEach((l) => {
+        const div = document.createElement('div');
+        div.className = 'p-3.5 rounded-xl bg-slate-900/90 border border-white/5 space-y-2';
+
+        const timeFormatted = l.receivedAt ? new Date(l.receivedAt).toLocaleTimeString('uz-UZ', { hour: '2-digit', minute: '2-digit' }) : '';
+        const dateFormatted = l.receivedAt ? new Date(l.receivedAt).toLocaleDateString('uz-UZ') : '';
+
+        div.innerHTML = `
+          <div class="flex items-start justify-between">
+            <div>
+              <span class="text-[10px] font-bold text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded-md border border-indigo-500/20">
+                ${l.course || 'Kurs ko\'rsatilmagan'}
+              </span>
+              <h5 class="text-xs font-bold text-white mt-1">${l.name || 'Ism kiritilmagan'}</h5>
+            </div>
+            <span class="text-[10px] text-slate-400 font-mono">${dateFormatted} ${timeFormatted}</span>
+          </div>
+          <div class="flex items-center justify-between text-xs pt-1 border-t border-white/5 text-slate-300">
+            <span class="text-[11px]"><i class="fa-regular fa-clock text-amber-400 mr-1"></i>${l.preferredTime || 'Kechki'}</span>
+            <a href="tel:${l.phone}" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-xs font-bold flex items-center gap-1 active:scale-95">
+              <i class="fa-solid fa-phone"></i> ${l.phone || 'Qo\'ng\'iroq'}
+            </a>
+          </div>
+        `;
+        container.appendChild(div);
+      });
+
+      if (filtered.length > maxLimit) {
+        const moreBtn = document.createElement('button');
+        moreBtn.type = 'button';
+        moreBtn.className = 'w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-indigo-300 font-bold border border-white/10';
+        moreBtn.textContent = `Yana ${filtered.length - maxLimit} ta lidni ko'rsatish (Jami: ${filtered.length})`;
+        moreBtn.onclick = () => { showAllLeadsFlag = true; renderTeacherLeadsList(); };
+        container.appendChild(moreBtn);
       }
     }
 
@@ -2173,15 +2408,23 @@
         container.innerHTML = '';
         teachers.forEach(t => {
           const div = document.createElement('div');
-          div.className = 'flex items-center justify-between p-2.5 rounded-xl bg-slate-900 border border-white/5 text-xs';
+          div.className = 'flex items-center justify-between p-2.5 rounded-xl bg-slate-900 border border-white/5 text-xs gap-2';
+          const pinBadge = t.pinCode
+            ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 font-mono text-[10px] border border-amber-500/20">🔑 ${t.pinCode}</span>`
+            : '';
           div.innerHTML = `
-            <div>
-              <div class="font-bold text-white">${t.name}</div>
-              <div class="text-[10px] text-indigo-400">${t.phone} • ${t.group || t.role}</div>
+            <div class="min-w-0">
+              <div class="font-bold text-white flex items-center flex-wrap">${t.name}${pinBadge}</div>
+              <div class="text-[10px] text-indigo-400 truncate">${t.phone} • ${t.group || t.role}</div>
             </div>
-            <button onclick="handleDeleteTeacher(${t.id})" class="text-slate-500 hover:text-rose-400 p-1.5 text-xs">
-              <i class="fa-solid fa-trash-can"></i>
-            </button>
+            <div class="flex items-center gap-1 flex-shrink-0">
+              <button onclick="changeTeacherPin(${t.id})" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 text-[10px] font-semibold" title="Himoya kodini almashtirish">
+                <i class="fa-solid fa-key"></i>
+              </button>
+              <button onclick="handleDeleteTeacher(${t.id})" class="text-slate-500 hover:text-rose-400 p-1.5 text-xs">
+                <i class="fa-solid fa-trash-can"></i>
+              </button>
+            </div>
           `;
           container.appendChild(div);
         });
@@ -2190,21 +2433,43 @@
       }
     }
 
+    async function changeTeacherPin(id) {
+      const newPin = prompt('Ustoz uchun yangi himoya kodi (4-12 belgi):');
+      if (!newPin) return;
+      try {
+        const res = await fetch('/api/teachers/pin', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id, pin: newPin.trim() })
+        });
+        const data = await res.json();
+        if (data.success) {
+          alert(`✅ Yangi himoya kodi saqlandi: ${data.pinCode}`);
+          fetchTeachersList();
+        } else {
+          alert('❌ Xato: ' + (data.message || 'Saqlanmadi'));
+        }
+      } catch (e) {
+        alert('Server bilan aloqa xatosi');
+      }
+    }
+
     async function handleAddTeacher(e) {
       e.preventDefault();
       const name = document.getElementById('newTeacherName').value.trim();
       const phone = document.getElementById('newTeacherPhone').value.trim();
       const group = document.getElementById('newTeacherGroup').value.trim();
+      const pin = document.getElementById('newTeacherPin')?.value?.trim() || '';
 
       try {
         const res = await fetch('/api/teachers/add', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, phone, group, role: 'Ustoz' })
+          body: JSON.stringify({ name, phone, group, role: 'Ustoz', ...(pin ? { pin } : {}) })
         });
         const data = await res.json();
         if (data.success) {
-          alert(`✅ Ustoz ${name} muvaffaqiyatli qo'shildi! Endi u botga /start bosishi bilan unga Ustoz Paneli ochiladi.`);
+          alert(`✅ Ustoz ${name} qo'shildi!\n\n🔑 Ustoz kirish kodi: ${data.teacher?.pinCode || pin}\nEndi u botga /start bosib bu kod bilan Ustoz Paneliga kirishi mumkin.`);
           document.getElementById('addTeacherForm').reset();
           fetchTeachersList();
         } else {
@@ -3193,21 +3458,29 @@
       renderAdminStudentsPayments();
     }
 
+    let showAllPaymentsFlag = false;
+
     function renderAdminStudentsPayments() {
       const box = document.getElementById('adminStudentsPaymentsList');
       if (!box) return;
+      const q = (document.getElementById('paymentsSearchInput')?.value || '').trim().toLowerCase();
       let list = cachedStudentsPayments;
       if (currentStudentPaymentFilter === 'paid') {
         list = list.filter(s => s.status === "To'landi");
       } else if (currentStudentPaymentFilter === 'unpaid') {
         list = list.filter(s => s.status !== "To'landi");
       }
+      if (q) {
+        list = list.filter(s => `${s.name || ''} ${s.phone || ''} ${s.groupName || ''} ${s.course || ''}`.toLowerCase().includes(q));
+      }
       if (list.length === 0) {
-        box.innerHTML = '<div class="text-xs text-slate-400 text-center py-2">Bu bo\'limda hozircha o\'quvchi yo\'q.</div>';
+        box.innerHTML = `<div class="text-xs text-slate-400 text-center py-2">${q ? "Qidiruv bo'yicha o'quvchi topilmadi." : "Bu bo'limda hozircha o'quvchi yo'q."}</div>`;
         return;
       }
+      const maxLimit = showAllPaymentsFlag ? list.length : 120;
+      const visible = list.slice(0, maxLimit);
       box.innerHTML = '';
-      list.forEach(s => {
+      visible.forEach(s => {
         const isPaid = s.status === "To'landi";
         const isPending = s.status === 'Kutilmoqda';
         const badgeClass = isPaid
@@ -3225,6 +3498,14 @@
         `;
         box.appendChild(el);
       });
+      if (list.length > maxLimit) {
+        const moreBtn = document.createElement('button');
+        moreBtn.type = 'button';
+        moreBtn.className = 'w-full py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-indigo-300 font-bold border border-white/10';
+        moreBtn.textContent = `Yana ${list.length - maxLimit} ta o'quvchini ko'rsatish (Jami: ${list.length})`;
+        moreBtn.onclick = () => { showAllPaymentsFlag = true; renderAdminStudentsPayments(); };
+        box.appendChild(moreBtn);
+      }
     }
 
     function handlePayment(provider) {
@@ -3517,7 +3798,7 @@ Ma'lumotlaringiz markazimiz jadvaliga kiritildi. Tez orada administratorimiz bog
         if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
       } catch (err) {
         loadingDiv.remove();
-        appendChatMessage('ai', '⚠️ AI maslahatchi bilan bog\'lanib bo\'lmadi (n8n <code>apex-chat</code> webhook faol emas). Iltimos, birozdan so\'ng qayta urinib ko\'ring.');
+        appendChatMessage('ai', '⚠️ AI maslahatchi bilan bog\'lanib bo\'lmadi. Iltimos, birozdan so\'ng qayta urinib ko\'ring.');
       }
     }
 

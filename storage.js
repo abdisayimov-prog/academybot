@@ -5,6 +5,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 
 const DEFAULT_GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbzgm2zwOCtb-WakWg2vSPTUQrHGrHdFMTgi9QYVsHtSHMvCVn9CgXdgX3HiG3fAwS5J2Q/exec';
 const CONFIG_PATH = path.join(__dirname, 'bot_config.json');
@@ -91,6 +92,11 @@ function getConfig() {
     n8n_lead_webhook: pickEditable(fileCfg.n8n_lead_webhook, process.env.N8N_LEAD_WEBHOOK, isLegacyDemoBot ? 'https://abdisayimov.app.n8n.cloud/webhook/apex-lead' : '', true),
     gemini_api_key: pickEditable(fileCfg.gemini_api_key, process.env.GEMINI_API_KEY, '', true),
     groq_api_key: pickEditable(fileCfg.groq_api_key, process.env.GROQ_API_KEY, '', true),
+    admin_pin_hash: (fileCfg.admin_pin_hash || '').trim(),
+    admin_pin_env: (process.env.ADMIN_PIN || '').trim(),
+    teacher_default_pin_hash: (fileCfg.teacher_default_pin_hash || '').trim(),
+    teacher_pin_env: (process.env.TEACHER_PIN || '').trim(),
+    panel_secret: (process.env.PANEL_SECRET || fileCfg.panel_secret || '').trim(),
     last_payment_reminder_date: fileCfg.last_payment_reminder_date || '',
     last_director_report_month: fileCfg.last_director_report_month || ''
   };
@@ -114,24 +120,108 @@ function saveConfig(updates = {}) {
   try {
     fs.writeFileSync(CONFIG_PATH, JSON.stringify(merged, null, 2), 'utf8');
   } catch (e) {}
-  const publicKeys = ['channel_username', 'center_name', 'center_tagline', 'center_address', 'center_phone', 'center_logo', 'center_card_number', 'center_card_holder', 'admin_phone', 'admin_name', 'gemini_api_key', 'groq_api_key'];
-  if (publicKeys.some(k => updates[k] !== undefined)) {
-    pushStateToSheets('settings', {
-      channel_username: merged.channel_username || '',
-      center_name: merged.center_name || '',
-      center_tagline: merged.center_tagline || '',
-      center_address: merged.center_address || '',
-      center_phone: merged.center_phone || '',
-      center_logo: merged.center_logo || '',
-      center_card_number: merged.center_card_number || '',
-      center_card_holder: merged.center_card_holder || '',
-      admin_phone: merged.admin_phone || '',
-      admin_name: merged.admin_name || '',
-      gemini_api_key: merged.gemini_api_key || '',
-      groq_api_key: merged.groq_api_key || ''
-    });
+  const syncableKeys = [
+    'channel_username', 'center_name', 'center_tagline', 'center_address', 'center_phone',
+    'center_logo', 'center_card_number', 'center_card_holder', 'admin_phone', 'admin_name',
+    'gemini_api_key', 'groq_api_key', 'admin_pin_hash', 'teacher_default_pin_hash', 'panel_secret'
+  ];
+  if (syncableKeys.some(k => updates[k] !== undefined)) {
+    const statePayload = {};
+    syncableKeys.forEach(k => { statePayload[k] = merged[k] || ''; });
+    pushStateToSheets('settings', statePayload);
   }
   return merged;
+}
+
+function hashPin(pin) {
+  const clean = String(pin || '').trim();
+  if (!clean) return '';
+  const salt = crypto.randomBytes(12).toString('hex');
+  const digest = crypto.createHash('sha256').update(`${salt}:${clean}`).digest('hex');
+  return `${salt}:${digest}`;
+}
+
+function verifyPinHash(pin, storedHash, envPlaintext = '') {
+  const candidate = String(pin || '').trim();
+  if (!candidate) return false;
+  if (storedHash && String(storedHash).includes(':')) {
+    const [salt, expectedHex] = String(storedHash).split(':');
+    const actualHex = crypto.createHash('sha256').update(`${salt}:${candidate}`).digest('hex');
+    const a = Buffer.from(actualHex, 'hex');
+    const b = Buffer.from(expectedHex, 'hex');
+    if (a.length === b.length && crypto.timingSafeEqual(a, b)) return true;
+  }
+  if (envPlaintext) {
+    const a = Buffer.from(candidate);
+    const b = Buffer.from(String(envPlaintext).trim());
+    if (a.length === b.length && crypto.timingSafeEqual(a, b)) return true;
+  }
+  return false;
+}
+
+function getPanelSigningSecret() {
+  const cfg = getConfig();
+  if (cfg.panel_secret) {
+    return `${cfg.panel_secret}:${cfg.bot_token || 'local'}`;
+  }
+  const generated = crypto.randomBytes(24).toString('hex');
+  saveConfig({ panel_secret: generated });
+  return `${generated}:${cfg.bot_token || 'local'}`;
+}
+
+function signPanelToken(payload, ttlSeconds = 12 * 3600) {
+  const nowSec = Math.floor(Date.now() / 1000);
+  const body = { ...payload, iat: nowSec, exp: nowSec + ttlSeconds };
+  const encoded = Buffer.from(JSON.stringify(body), 'utf8').toString('base64url');
+  const sig = crypto.createHmac('sha256', getPanelSigningSecret()).update(encoded).digest('base64url');
+  return `${encoded}.${sig}`;
+}
+
+function verifyPanelToken(token) {
+  try {
+    const raw = String(token || '').trim();
+    const parts = raw.split('.');
+    if (parts.length !== 2) return null;
+    const [encoded, sig] = parts;
+    const expectedSig = crypto.createHmac('sha256', getPanelSigningSecret()).update(encoded).digest('base64url');
+    const a = Buffer.from(sig);
+    const b = Buffer.from(expectedSig);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+    const decoded = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
+    if (!decoded || !decoded.exp || decoded.exp < Math.floor(Date.now() / 1000)) return null;
+    return decoded;
+  } catch (e) {
+    return null;
+  }
+}
+
+function verifyTelegramInitData(initDataStr) {
+  try {
+    const raw = String(initDataStr || '').trim();
+    const botToken = getConfig().bot_token;
+    if (!raw || !botToken) return { valid: false, user: null };
+    const params = new URLSearchParams(raw);
+    const hash = params.get('hash');
+    if (!hash) return { valid: false, user: null };
+    params.delete('hash');
+    const dataCheckString = Array.from(params.entries())
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([k, v]) => `${k}=${v}`)
+      .join('\n');
+    const secretKey = crypto.createHmac('sha256', 'WebAppData').update(botToken).digest();
+    const computedHash = crypto.createHmac('sha256', secretKey).update(dataCheckString).digest('hex');
+    const a = Buffer.from(computedHash, 'hex');
+    const b = Buffer.from(hash, 'hex');
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return { valid: false, user: null };
+    let user = null;
+    const userRaw = params.get('user');
+    if (userRaw) {
+      try { user = JSON.parse(userRaw); } catch (e) {}
+    }
+    return { valid: true, user };
+  } catch (e) {
+    return { valid: false, user: null };
+  }
 }
 
 function cleanPhone(p) {
@@ -240,7 +330,11 @@ async function syncAllFromSheets(force = false) {
           try { fileCfg = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8')); } catch (e) {}
         }
         let changed = false;
-        const syncableKeys = ['channel_username', 'center_name', 'center_tagline', 'center_address', 'center_phone', 'center_logo', 'center_card_number', 'center_card_holder', 'admin_phone', 'admin_name', 'gemini_api_key', 'groq_api_key'];
+        const syncableKeys = [
+          'channel_username', 'center_name', 'center_tagline', 'center_address', 'center_phone',
+          'center_logo', 'center_card_number', 'center_card_holder', 'admin_phone', 'admin_name',
+          'gemini_api_key', 'groq_api_key', 'admin_pin_hash', 'teacher_default_pin_hash', 'panel_secret'
+        ];
         for (const k of syncableKeys) {
           if (data.state.settings[k] && !fileCfg[k]) {
             fileCfg[k] = data.state.settings[k];
@@ -311,6 +405,11 @@ module.exports = {
   DEFAULT_GOOGLE_SHEET_URL,
   getConfig,
   saveConfig,
+  hashPin,
+  verifyPinHash,
+  signPanelToken,
+  verifyPanelToken,
+  verifyTelegramInitData,
   cleanPhone,
   isAdminPhone,
   loadJSON,

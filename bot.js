@@ -567,6 +567,7 @@ Siz uchun maxsus <b>Boshqaruv Paneli</b> tayyor. Quyidagi tugmani bosib, yangi l
     } else {
       // Bu O'QUVCHI yoki OTA-ONA!
       console.log(`🎓 O'quvchi kirdi: ${firstName} (${rawPhone})`);
+      const cfgStudent = storage.getConfig();
       const studentAppUrl = buildAppUrl('student', rawPhone, firstName, action);
 
       try {
@@ -574,13 +575,11 @@ Siz uchun maxsus <b>Boshqaruv Paneli</b> tayyor. Quyidagi tugmani bosib, yangi l
           chat_id: chatId,
           menu_button: {
             type: 'web_app',
-            text: '📱 Apex Ilova',
+            text: `📱 ${(cfgStudent.center_name || 'Ilova').slice(0, 18)}`,
             web_app: { url: buildAppUrl('student', rawPhone, firstName) }
           }
         });
       } catch (e) {}
-
-      const cfgStudent = storage.getConfig();
       const studentBtnText = action === 'mock'
         ? '🎟 Mock Testga Yozilish (Chipta Olish)'
         : action === 'enroll'
@@ -708,8 +707,8 @@ ${actionIntro}
       await sendMessage(chatId, aiReply || 'Savolingiz qabul qilindi.');
       await autoEnrollFromBotChat(chatId, text, aiReply, authorizedUser);
     } catch (err) {
-      console.error('❌ n8n apex-chat xatosi:', err.message);
-      await sendMessage(chatId, '⚠️ AI maslahatchi hozircha band yoki n8n <code>apex-chat</code> webhook hali faollashtirilmagan. Iltimos, birozdan so\'ng qayta yozing yoki pastdagi ilovadan foydalaning.');
+      console.error('❌ AI maslahatchi xatosi:', err.message);
+      await sendMessage(chatId, '⚠️ AI maslahatchi hozircha band. Iltimos, birozdan so\'ng qayta yozing yoki pastdagi ilovadan foydalaning.');
     }
     return;
   }

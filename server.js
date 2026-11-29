@@ -460,7 +460,7 @@ To'lovni amalga oshirgach, chek rasmini <b>${cfg.center_name}</b> ilovasi → <i
     `.trim();
 
     const replyMarkup = cfg.web_app_url
-      ? { inline_keyboard: [[{ text: '💳 Chekni Yuklash (Apex Ilova)', web_app: { url: `${cfg.web_app_url}?role=student&phone=${encodeURIComponent(st.phone)}&name=${encodeURIComponent(st.name)}` } }]] }
+      ? { inline_keyboard: [[{ text: `💳 Chekni Yuklash (${cfg.center_name})`, web_app: { url: `${cfg.web_app_url}?role=student&phone=${encodeURIComponent(st.phone)}&name=${encodeURIComponent(st.name)}` } }]] }
       : null;
 
     const tgRes = await sendTelegramMessage(st.chatId, msg, replyMarkup);
@@ -513,10 +513,93 @@ async function runScheduledJobs() {
   }
 }
 
+const pinAttempts = new Map();
+
+function getClientIp(req) {
+  const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  return fwd || req.socket?.remoteAddress || 'local';
+}
+
+function getBearerToken(req) {
+  const auth = String(req.headers.authorization || '').trim();
+  if (auth.toLowerCase().startsWith('bearer ')) return auth.slice(7).trim();
+  try {
+    const q = url.parse(req.url, true).query;
+    if (q && typeof q.token === 'string' && q.token.trim()) return q.token.trim();
+  } catch (e) {}
+  return '';
+}
+
+function requirePanelAuth(req, res, adminOnly = false) {
+  const decoded = storage.verifyPanelToken(getBearerToken(req));
+  if (!decoded) {
+    res.writeHead(401, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ success: false, authRequired: true, message: 'Panelga kirish uchun himoya kodini kiriting' }));
+    return null;
+  }
+  if (adminOnly && decoded.role !== 'admin') {
+    res.writeHead(403, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ success: false, forbidden: true, message: 'Bu amal faqat Bosh Admin uchun ruxsat etilgan' }));
+    return null;
+  }
+  return decoded;
+}
+
+function resolveRoleIdentity({ phone, chatId, initData }) {
+  const cfg = getConfig();
+  const teachers = loadJSON(TEACHERS_PATH, []);
+  const users = loadJSON(path.join(__dirname, 'users.json'), {});
+  const tgCheck = initData ? storage.verifyTelegramInitData(initData) : { valid: false, user: null };
+  const verifiedChatId = tgCheck.valid && tgCheck.user?.id ? Number(tgCheck.user.id) : null;
+  const effectiveChatId = verifiedChatId || (chatId ? Number(chatId) : null);
+  const phoneClean = cleanPhone(phone);
+
+  let found = phoneClean ? teachers.find(t => cleanPhone(t.phone) === phoneClean) : null;
+
+  if (!found && effectiveChatId) {
+    if (cfg.admin_chat_id && effectiveChatId === Number(cfg.admin_chat_id)) {
+      found = teachers.find(t => (t.role || '').toLowerCase().includes('admin') || storage.isAdminPhone(t.phone)) || {
+        id: 1,
+        name: cfg.admin_name || 'Administrator',
+        phone: cfg.admin_phone || '',
+        role: 'Bosh Administrator & Ustoz',
+        assignedCourse: 'Barcha kurslar',
+        group: 'Barcha guruhlar'
+      };
+    } else {
+      for (const p in users) {
+        if (users[p].chatId === effectiveChatId && users[p].role === 'teacher') {
+          found = teachers.find(t => cleanPhone(t.phone) === cleanPhone(p)) || null;
+          break;
+        }
+      }
+    }
+  }
+
+  const isAdmin = !!found && (
+    (found.role || '').toLowerCase().includes('admin') ||
+    storage.isAdminPhone(found.phone) ||
+    (!!effectiveChatId && !!cfg.admin_chat_id && effectiveChatId === Number(cfg.admin_chat_id))
+  );
+  return { found, isAdmin, tgValid: tgCheck.valid, effectiveChatId, cfg, teachers };
+}
+
+function sanitizeTeacherPublic(t) {
+  if (!t) return null;
+  return {
+    id: t.id,
+    name: t.name,
+    phone: t.phone,
+    role: t.role,
+    assignedCourse: t.assignedCourse || 'IELTS Intensive',
+    group: t.group
+  };
+}
+
 const server = http.createServer(async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Telegram-Init-Data');
 
   if (req.method === 'OPTIONS') {
     res.writeHead(204);
@@ -538,67 +621,206 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && pathname === '/api/check-role') {
     const rawPhone = parsedUrl.query.phone || '';
     const rawChatId = parsedUrl.query.chatId || '';
-    const phoneClean = cleanPhone(rawPhone);
-    const teachers = loadJSON(TEACHERS_PATH);
-    const cfg = getConfig();
-    const users = loadJSON(path.join(__dirname, 'users.json'), {});
-
-    // Avval telefon raqami bo'yicha qidirish
-    let found = phoneClean ? teachers.find(t => cleanPhone(t.phone) === phoneClean) : null;
-
-    // Agar telefon bo'yicha topilmasa, Telegram Chat ID bo'yicha aniqlash
-    if (!found && rawChatId) {
-      const numChatId = Number(rawChatId);
-      if (cfg.admin_chat_id && numChatId === Number(cfg.admin_chat_id)) {
-        found = teachers.find(t => t.role.toLowerCase().includes('admin') || storage.isAdminPhone(t.phone)) || {
-          id: 1,
-          name: cfg.admin_name || "Administrator",
-          phone: cfg.admin_phone || "",
-          role: "Bosh Administrator & Ustoz",
-          assignedCourse: "Barcha kurslar",
-          group: "Barcha guruhlar"
-        };
-      } else {
-        for (const p in users) {
-          if (users[p].chatId === numChatId && users[p].role === 'teacher') {
-            found = teachers.find(t => cleanPhone(t.phone) === cleanPhone(p));
-            break;
-          }
-        }
-      }
-    }
+    const initData = req.headers['x-telegram-init-data'] || parsedUrl.query.initData || '';
+    const { found, isAdmin, cfg } = resolveRoleIdentity({ phone: rawPhone, chatId: rawChatId, initData });
+    const hasAdminPin = !!(cfg.admin_pin_hash || cfg.admin_pin_env);
 
     res.writeHead(200, { 'Content-Type': 'application/json' });
     if (found) {
-      const isAdmin = found.role.toLowerCase().includes('admin') || storage.isAdminPhone(found.phone) || (rawChatId && Number(rawChatId) === Number(cfg.admin_chat_id));
       res.end(JSON.stringify({
         success: true,
         isTeacher: true,
-        isAdmin: isAdmin,
-        teacher: {
-          id: found.id,
-          name: found.name,
-          phone: found.phone,
-          role: found.role,
-          assignedCourse: found.assignedCourse || 'IELTS Intensive',
-          group: found.group
-        }
+        isAdmin,
+        hasAdminPin,
+        needsPinSetup: isAdmin && !hasAdminPin,
+        teacherHasPin: !!(found.pinHash || found.pinCode || cfg.teacher_default_pin_hash || cfg.teacher_pin_env),
+        teacher: sanitizeTeacherPublic(found)
       }));
     } else {
-      res.end(JSON.stringify({ success: true, isTeacher: false, role: 'student' }));
+      res.end(JSON.stringify({ success: true, isTeacher: false, hasAdminPin, role: 'student' }));
     }
     return;
   }
 
-  // 2. Guruhlar ro'yxati: GET /api/groups?phone=...
-  if (req.method === 'GET' && pathname === '/api/groups') {
-    const rawPhone = parsedUrl.query.phone || '';
-    const phoneClean = cleanPhone(rawPhone);
-    const teachers = loadJSON(TEACHERS_PATH);
-    const currentTeacher = teachers.find(t => cleanPhone(t.phone) === phoneClean);
+  // 1.1 Birinchi marta Admin himoya kodini (PIN) o'rnatish: POST /api/auth/set-pin
+  if (req.method === 'POST' && pathname === '/api/auth/set-pin') {
+    let body = '';
+    req.on('data', chunk => body += chunk.toString());
+    req.on('end', () => {
+      try {
+        const data = JSON.parse(body || '{}');
+        const pin = String(data.pin || '').trim();
+        if (pin.length < 4 || pin.length > 12) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, message: 'Himoya kodi 4 dan 12 tagacha belgidan iborat bo\'lishi kerak' }));
+          return;
+        }
+        const cfg = getConfig();
+        const hasAdminPin = !!(cfg.admin_pin_hash || cfg.admin_pin_env);
+        if (hasAdminPin) {
+          const adminAuth = requirePanelAuth(req, res, true);
+          if (!adminAuth) return;
+        } else {
+          const { isAdmin } = resolveRoleIdentity({ phone: data.phone, chatId: data.chatId, initData: data.initData || req.headers['x-telegram-init-data'] });
+          if (!isAdmin) {
+            res.writeHead(403, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ success: false, message: 'Faqat Bosh Admin boshlang\'ich himoya kodini o\'rnata oladi' }));
+            return;
+          }
+        }
+        storage.saveConfig({ admin_pin_hash: storage.hashPin(pin) });
+        const token = storage.signPanelToken({
+          role: 'admin',
+          phone: cfg.admin_phone || '',
+          name: cfg.admin_name || 'Administrator',
+          assignedCourse: 'Barcha kurslar'
+        });
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: true, token, isAdmin: true, role: 'admin', message: 'Admin himoya kodi o\'rnatildi' }));
+      } catch (e) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, message: e.message }));
+      }
+    });
+    return;
+  }
 
+  // 1.2 Admin/Ustoz himoya kodini tekshirish va sessiya tokeni olish: POST /api/auth/verify-pin
+  if (req.method === 'POST' && pathname === '/api/auth/verify-pin') {
+    let body = '';
+    req.on('data', chunk => body += chunk.toString());
+    req.on('end', () => {
+      try {
+        const ip = getClientIp(req);
+        const rec = pinAttempts.get(ip) || { count: 0, lockedUntil: 0 };
+        if (rec.lockedUntil > Date.now()) {
+          const secLeft = Math.ceil((rec.lockedUntil - Date.now()) / 1000);
+          res.writeHead(429, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, message: `Juda ko'p noto'g'ri urinish! ${secLeft} soniyadan keyin qayta urining.` }));
+          return;
+        }
+
+        const data = JSON.parse(body || '{}');
+        const pin = String(data.pin || '').trim();
+        const cfg = getConfig();
+        const { found, isAdmin, teachers } = resolveRoleIdentity({
+          phone: data.phone,
+          chatId: data.chatId,
+          initData: data.initData || req.headers['x-telegram-init-data']
+        });
+
+        // 1) Admin PIN tekshiruvi
+        if (storage.verifyPinHash(pin, cfg.admin_pin_hash, cfg.admin_pin_env)) {
+          pinAttempts.delete(ip);
+          const adminTeacher = (found && isAdmin) ? found : {
+            id: 1,
+            name: cfg.admin_name || 'Administrator',
+            phone: cfg.admin_phone || '',
+            role: 'Bosh Administrator & Ustoz',
+            assignedCourse: 'Barcha kurslar',
+            group: 'Barcha guruhlar'
+          };
+          const token = storage.signPanelToken({
+            role: 'admin',
+            phone: adminTeacher.phone || cfg.admin_phone || '',
+            name: adminTeacher.name,
+            assignedCourse: 'Barcha kurslar'
+          });
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: true, token, isAdmin: true, role: 'admin', teacher: sanitizeTeacherPublic(adminTeacher) }));
+          return;
+        }
+
+        // 2) Ustoz PIN tekshiruvi (telefon/chatId bilan topilgan ustoz yoki noyob shaxsiy PIN bo'yicha)
+        let matchedTeacher = null;
+        if (found && !isAdmin) {
+          const okOwn = found.pinHash
+            ? storage.verifyPinHash(pin, found.pinHash)
+            : (found.pinCode && pin === String(found.pinCode));
+          const okShared = storage.verifyPinHash(pin, cfg.teacher_default_pin_hash, cfg.teacher_pin_env);
+          if (okOwn || okShared) matchedTeacher = found;
+        } else {
+          matchedTeacher = teachers.find(t =>
+            !(t.role || '').toLowerCase().includes('admin') &&
+            ((t.pinHash && storage.verifyPinHash(pin, t.pinHash)) || (t.pinCode && pin === String(t.pinCode)))
+          ) || null;
+        }
+
+        if (matchedTeacher) {
+          pinAttempts.delete(ip);
+          const token = storage.signPanelToken({
+            role: 'teacher',
+            phone: matchedTeacher.phone || '',
+            name: matchedTeacher.name || 'Ustoz',
+            assignedCourse: matchedTeacher.assignedCourse || 'IELTS Intensive'
+          });
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: true, token, isAdmin: false, role: 'teacher', teacher: sanitizeTeacherPublic(matchedTeacher) }));
+          return;
+        }
+
+        rec.count += 1;
+        if (rec.count >= 6) {
+          rec.lockedUntil = Date.now() + 60 * 1000;
+          rec.count = 0;
+        }
+        pinAttempts.set(ip, rec);
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, message: 'Himoya kodi noto\'g\'ri!' }));
+      } catch (e) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, message: e.message }));
+      }
+    });
+    return;
+  }
+
+  // 1.3 Admin/Ustoz himoya kodlarini Sozlamalardan yangilash (Admin): POST /api/auth/change-pin
+  if (req.method === 'POST' && pathname === '/api/auth/change-pin') {
+    const auth = requirePanelAuth(req, res, true);
+    if (!auth) return;
+    let body = '';
+    req.on('data', chunk => body += chunk.toString());
+    req.on('end', () => {
+      try {
+        const data = JSON.parse(body || '{}');
+        const updates = {};
+        if (typeof data.admin_pin === 'string' && data.admin_pin.trim()) {
+          const ap = data.admin_pin.trim();
+          if (ap.length < 4 || ap.length > 12) {
+            res.writeHead(400, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ success: false, message: 'Admin himoya kodi 4-12 ta belgi bo\'lishi kerak' }));
+            return;
+          }
+          updates.admin_pin_hash = storage.hashPin(ap);
+        }
+        if (typeof data.teacher_default_pin === 'string') {
+          const tp = data.teacher_default_pin.trim();
+          if (tp && (tp.length < 4 || tp.length > 12)) {
+            res.writeHead(400, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ success: false, message: 'Ustoz umumiy kodi 4-12 ta belgi bo\'lishi kerak' }));
+            return;
+          }
+          updates.teacher_default_pin_hash = tp ? storage.hashPin(tp) : '';
+        }
+        storage.saveConfig(updates);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: true, message: 'Himoya kodlari yangilandi' }));
+      } catch (e) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, message: e.message }));
+      }
+    });
+    return;
+  }
+
+  // 2. Guruhlar ro'yxati: GET /api/groups
+  if (req.method === 'GET' && pathname === '/api/groups') {
+    const auth = requirePanelAuth(req, res, false);
+    if (!auth) return;
     let allGroups = loadJSON(GROUPS_PATH);
-    if (currentTeacher && !currentTeacher.role.toLowerCase().includes('admin') && !storage.isAdminPhone(rawPhone)) {
+    if (auth.role !== 'admin') {
+      const phoneClean = cleanPhone(auth.phone);
       allGroups = allGroups.filter(g => cleanPhone(g.teacherPhone) === phoneClean);
     }
 
@@ -609,6 +831,8 @@ const server = http.createServer(async (req, res) => {
 
   // 3. Yangi Guruh Ochish: POST /api/groups/add
   if (req.method === 'POST' && pathname === '/api/groups/add') {
+    const auth = requirePanelAuth(req, res, false);
+    if (!auth) return;
     let body = '';
     req.on('data', chunk => body += chunk.toString());
     req.on('end', () => {
@@ -625,8 +849,8 @@ const server = http.createServer(async (req, res) => {
           id: Date.now(),
           name: name.trim(),
           course: course || 'IELTS Intensive',
-          teacherPhone: teacherPhone || '',
-          teacherName: teacherName || 'Ustoz',
+          teacherPhone: auth.role === 'admin' ? (teacherPhone || auth.phone || '') : (auth.phone || teacherPhone || ''),
+          teacherName: auth.role === 'admin' ? (teacherName || auth.name || 'Ustoz') : (auth.name || teacherName || 'Ustoz'),
           days: days || 'Dush-Chor-Jum',
           time: time || '18:30 - 20:30',
           students: []
@@ -648,8 +872,18 @@ const server = http.createServer(async (req, res) => {
 
   // 4. Guruhni o'chirish: DELETE /api/groups/:id
   if (req.method === 'DELETE' && pathname.startsWith('/api/groups/')) {
+    const auth = requirePanelAuth(req, res, false);
+    if (!auth) return;
     const id = parseInt(pathname.split('/').pop());
     let groups = loadJSON(GROUPS_PATH);
+    if (auth.role !== 'admin') {
+      const target = groups.find(g => g.id === id);
+      if (target && target.teacherPhone && cleanPhone(target.teacherPhone) !== cleanPhone(auth.phone)) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, message: 'Faqat o\'zingizning guruhingizni o\'chira olasiz' }));
+        return;
+      }
+    }
     groups = groups.filter(g => g.id !== id);
     saveJSON(GROUPS_PATH, groups, 'groups');
     res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -657,21 +891,25 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // 5. O'qituvchilar ro'yxati: GET /api/teachers
+  // 5. O'qituvchilar ro'yxati (Admin): GET /api/teachers
   if (req.method === 'GET' && pathname === '/api/teachers') {
-    const teachers = loadJSON(TEACHERS_PATH);
+    const auth = requirePanelAuth(req, res, true);
+    if (!auth) return;
+    const teachers = loadJSON(TEACHERS_PATH).map(({ pinHash, ...rest }) => rest);
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ success: true, teachers }));
     return;
   }
 
-  // 6. Yangi o'qituvchi qo'shish: POST /api/teachers/add
+  // 6. Yangi o'qituvchi qo'shish (Admin): POST /api/teachers/add
   if (req.method === 'POST' && pathname === '/api/teachers/add') {
+    const auth = requirePanelAuth(req, res, true);
+    if (!auth) return;
     let body = '';
     req.on('data', chunk => body += chunk.toString());
     req.on('end', () => {
       try {
-        const { name, phone, role, assignedCourse, group } = JSON.parse(body);
+        const { name, phone, role, assignedCourse, group, pin } = JSON.parse(body);
         if (!name || !phone) {
           res.writeHead(400, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ success: false, message: 'Ism va telefon raqam talab qilinadi' }));
@@ -692,6 +930,12 @@ const server = http.createServer(async (req, res) => {
         if (!formattedPhone.startsWith('+')) {
           formattedPhone = '+' + formattedPhone;
         }
+        const rawPin = String(pin || '').trim() || String(Math.floor(1000 + Math.random() * 9000));
+        if (rawPin.length < 4 || rawPin.length > 12) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, message: 'Ustoz himoya kodi 4-12 ta belgi bo\'lishi kerak' }));
+          return;
+        }
 
         const newTeacher = {
           id: Date.now(),
@@ -699,15 +943,18 @@ const server = http.createServer(async (req, res) => {
           phone: formattedPhone,
           role: role?.trim() || 'Ustoz',
           assignedCourse: assignedCourse?.trim() || 'IELTS Intensive',
-          group: group?.trim() || 'Yangi guruh'
+          group: group?.trim() || 'Yangi guruh',
+          pinCode: rawPin,
+          pinHash: storage.hashPin(rawPin)
         };
 
         teachers.push(newTeacher);
         saveJSON(TEACHERS_PATH, teachers, 'teachers');
 
-        console.log('👨‍🏫 Yangi o\'qituvchi qo\'shildi:', newTeacher);
+        const { pinHash, ...safeTeacher } = newTeacher;
+        console.log('👨‍🏫 Yangi o\'qituvchi qo\'shildi:', safeTeacher.name, safeTeacher.phone);
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ success: true, teacher: newTeacher }));
+        res.end(JSON.stringify({ success: true, teacher: safeTeacher }));
       } catch (err) {
         res.writeHead(400, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ success: false, error: err.message }));
@@ -716,8 +963,45 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // 7. O'qituvchini o'chirish: DELETE /api/teachers/:id
+  // 6.1 Ustoz himoya kodini yangilash (Admin): POST /api/teachers/pin
+  if (req.method === 'POST' && pathname === '/api/teachers/pin') {
+    const auth = requirePanelAuth(req, res, true);
+    if (!auth) return;
+    let body = '';
+    req.on('data', chunk => body += chunk.toString());
+    req.on('end', () => {
+      try {
+        const { id, pin } = JSON.parse(body || '{}');
+        const rawPin = String(pin || '').trim();
+        if (rawPin.length < 4 || rawPin.length > 12) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, message: 'Himoya kodi 4-12 ta belgi bo\'lishi kerak' }));
+          return;
+        }
+        const teachers = loadJSON(TEACHERS_PATH, []);
+        const target = teachers.find(t => String(t.id) === String(id));
+        if (!target) {
+          res.writeHead(404, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, message: 'Ustoz topilmadi' }));
+          return;
+        }
+        target.pinCode = rawPin;
+        target.pinHash = storage.hashPin(rawPin);
+        saveJSON(TEACHERS_PATH, teachers, 'teachers');
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: true, id: target.id, pinCode: rawPin }));
+      } catch (e) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, message: e.message }));
+      }
+    });
+    return;
+  }
+
+  // 7. O'qituvchini o'chirish (Admin): DELETE /api/teachers/:id
   if (req.method === 'DELETE' && pathname.startsWith('/api/teachers/')) {
+    const auth = requirePanelAuth(req, res, true);
+    if (!auth) return;
     const id = parseInt(pathname.split('/').pop());
     let teachers = loadJSON(TEACHERS_PATH);
     teachers = teachers.filter(t => t.id !== id);
@@ -727,24 +1011,23 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // 8. Yangi Arizalarni olish: GET /api/leads?phone=...
+  // 8. Yangi Arizalarni olish: GET /api/leads
   if (req.method === 'GET' && pathname === '/api/leads') {
-    const rawPhone = parsedUrl.query.phone || '';
-    const phoneClean = cleanPhone(rawPhone);
+    const auth = requirePanelAuth(req, res, false);
+    if (!auth) return;
     const teachers = loadJSON(TEACHERS_PATH);
-    const currentTeacher = teachers.find(t => cleanPhone(t.phone) === phoneClean);
-
+    const currentTeacher = teachers.find(t => cleanPhone(t.phone) === cleanPhone(auth.phone));
     let leads = loadJSON(LEADS_PATH).reverse();
 
-    if (currentTeacher && !currentTeacher.role.toLowerCase().includes('admin') && !storage.isAdminPhone(rawPhone)) {
-      const assigned = (currentTeacher.assignedCourse || '').toLowerCase();
+    if (auth.role !== 'admin') {
+      const assigned = (currentTeacher?.assignedCourse || auth.assignedCourse || '').toLowerCase();
       leads = leads.filter(l => {
         const leadCourse = (l.course || '').toLowerCase();
         if (assigned.includes('ielts') && (leadCourse.includes('ielts') || leadCourse.includes('sinov'))) return true;
         if (assigned.includes('english') && (leadCourse.includes('english') || leadCourse.includes('ingliz'))) return true;
         if (assigned.includes('front') && (leadCourse.includes('front') || leadCourse.includes('react') || leadCourse.includes('it'))) return true;
         if (assigned.includes('matem') && leadCourse.includes('matem')) return true;
-        return leadCourse.includes(assigned);
+        return assigned ? leadCourse.includes(assigned) : true;
       });
     }
 
@@ -753,8 +1036,10 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // 9. Davomatni saqlash va Telegram orqali Ota-onaga Xabar Yuborish (Masterplan 1 & 2-bandlar): POST /api/attendance
+  // 9. Davomatni saqlash va Telegram orqali Ota-onaga Xabar Yuborish: POST /api/attendance
   if (req.method === 'POST' && pathname === '/api/attendance') {
+    const auth = requirePanelAuth(req, res, false);
+    if (!auth) return;
     let body = '';
     req.on('data', chunk => body += chunk.toString());
     req.on('end', async () => {
@@ -884,7 +1169,13 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
         const replyMarkup = { inline_keyboard: inlineKeyboard };
 
         if (imageBuffer) {
-          await notifyAdminPhoto(imageBuffer, adminText, replyMarkup);
+          const tgPhotoRes = await notifyAdminPhoto(imageBuffer, adminText, replyMarkup);
+          const photoSizes = tgPhotoRes?.result?.photo;
+          const fileId = Array.isArray(photoSizes) && photoSizes.length > 0 ? photoSizes[photoSizes.length - 1].file_id : '';
+          if (fileId) {
+            receiptData.telegramFileId = fileId;
+            saveJSON(receiptsFile, receipts, 'receipts');
+          }
         } else {
           await notifyAdmin(adminText, replyMarkup);
         }
@@ -899,8 +1190,10 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
     return;
   }
 
-  // 10.1 To'lov cheklari ro'yxati (Admin Panel): GET /api/receipts
+  // 10.1 To'lov cheklari ro'yxati (Ustoz / Admin): GET /api/receipts
   if (req.method === 'GET' && pathname === '/api/receipts') {
+    const auth = requirePanelAuth(req, res, false);
+    if (!auth) return;
     const receipts = loadJSON(path.join(__dirname, 'receipts.json'), []);
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ success: true, receipts: [...receipts].reverse() }));
@@ -909,6 +1202,8 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
 
   // 10.2 To'lov chekini Mini App orqali tasdiqlash / rad etish: POST /api/receipts/decision
   if (req.method === 'POST' && pathname === '/api/receipts/decision') {
+    const auth = requirePanelAuth(req, res, false);
+    if (!auth) return;
     let body = '';
     req.on('data', chunk => body += chunk.toString());
     req.on('end', async () => {
@@ -1061,6 +1356,7 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
     const shift2Slots = mockConfig.shift2Slots || 10;
     const shift1Count = mockRegistrations.filter(r => r.shift && (r.shift === shift1Name || r.shift.includes('1-smena'))).length;
     const shift2Count = mockRegistrations.filter(r => r.shift && (r.shift === shift2Name || r.shift.includes('2-smena'))).length;
+    const panelAuth = storage.verifyPanelToken(getBearerToken(req));
 
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({
@@ -1072,13 +1368,15 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
       description: mockConfig.description || "Har shanba xalqaro standartda 4 ta bo'lim (L, R, W, S) bo'yicha imtihon va tezkor baholash.",
       shift1: { name: shift1Name, total: shift1Slots, booked: shift1Count, remaining: Math.max(0, shift1Slots - shift1Count) },
       shift2: { name: shift2Name, total: shift2Slots, booked: shift2Count, remaining: Math.max(0, shift2Slots - shift2Count) },
-      registrations: [...mockRegistrations].reverse()
+      registrations: panelAuth ? [...mockRegistrations].reverse() : []
     }));
     return;
   }
 
   // 12.0 Mock Test ro'yxatini tozalash (yangi hafta uchun): POST /api/mock/reset
   if (req.method === 'POST' && pathname === '/api/mock/reset') {
+    const auth = requirePanelAuth(req, res, false);
+    if (!auth) return;
     saveJSON(MOCK_PATH, [], 'mock_tests');
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ success: true, message: 'Mock test ro\'yxati yangi imtihon uchun tozalandi' }));
@@ -1087,6 +1385,8 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
 
   // 12.1 Mock Test E'lon Berish & Ochish (Oyna orqali): POST /api/mock/publish
   if (req.method === 'POST' && pathname === '/api/mock/publish') {
+    const auth = requirePanelAuth(req, res, false);
+    if (!auth) return;
     let body = '';
     req.on('data', chunk => body += chunk.toString());
     req.on('end', async () => {
@@ -1158,6 +1458,8 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
 
   // 12.2 Mock Test Holatini boshqarish (Ochish / Yopish): POST /api/mock/toggle
   if (req.method === 'POST' && pathname === '/api/mock/toggle') {
+    const auth = requirePanelAuth(req, res, false);
+    if (!auth) return;
     let body = '';
     req.on('data', chunk => body += chunk.toString());
     req.on('end', () => {
@@ -1193,6 +1495,8 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
 
   // 12.3 Yangi kurs qo'shish (Mini App + Google Sheets 'Kurslar'): POST /api/courses/add
   if (req.method === 'POST' && pathname === '/api/courses/add') {
+    const auth = requirePanelAuth(req, res, false);
+    if (!auth) return;
     let body = '';
     req.on('data', chunk => body += chunk.toString());
     req.on('end', async () => {
@@ -1219,6 +1523,8 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
 
   // 12.4 Kursni o'chirish: POST /api/courses/delete
   if (req.method === 'POST' && pathname === '/api/courses/delete') {
+    const auth = requirePanelAuth(req, res, false);
+    if (!auth) return;
     let body = '';
     req.on('data', chunk => body += chunk.toString());
     req.on('end', async () => {
@@ -1243,6 +1549,8 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
 
   // 13. Auto-SMM: AI Marketing Posti Generator (Masterplan 8-band): POST /api/smm/generate
   if (req.method === 'POST' && pathname === '/api/smm/generate') {
+    const auth = requirePanelAuth(req, res, false);
+    if (!auth) return;
     let body = '';
     req.on('data', chunk => body += chunk.toString());
     req.on('end', () => {
@@ -1279,6 +1587,8 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
 
   // 14. Kanalga Post Chiqarish (Masterplan 8-band): POST /api/smm/post
   if (req.method === 'POST' && pathname === '/api/smm/post') {
+    const auth = requirePanelAuth(req, res, false);
+    if (!auth) return;
     let body = '';
     req.on('data', chunk => body += chunk.toString());
     req.on('end', async () => {
@@ -1341,12 +1651,16 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
       bot_username: cfg.bot_username,
       has_gemini_key: !!cfg.gemini_api_key,
       has_groq_key: !!cfg.groq_api_key,
+      has_admin_pin: !!(cfg.admin_pin_hash || cfg.admin_pin_env),
+      has_teacher_default_pin: !!(cfg.teacher_default_pin_hash || cfg.teacher_pin_env),
       ai_provider: cfg.gemini_api_key ? 'gemini' : (cfg.groq_api_key ? 'groq' : 'n8n')
     }));
     return;
   }
 
   if (req.method === 'POST' && pathname === '/api/settings/center') {
+    const auth = requirePanelAuth(req, res, true);
+    if (!auth) return;
     let body = '';
     req.on('data', chunk => body += chunk.toString());
     req.on('end', () => {
@@ -1417,6 +1731,8 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
   }
 
   if (req.method === 'POST' && pathname === '/api/settings/channel') {
+    const auth = requirePanelAuth(req, res, true);
+    if (!auth) return;
     let body = '';
     req.on('data', chunk => body += chunk.toString());
     req.on('end', () => {
@@ -1513,6 +1829,8 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
 
   // 15. Direktor uchun Haqiqiy Oylik Hisobot (Masterplan 7-band): GET /api/director/report
   if (req.method === 'GET' && pathname === '/api/director/report') {
+    const auth = requirePanelAuth(req, res, true);
+    if (!auth) return;
     const report = buildDirectorReportData();
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ success: true, report }));
@@ -1521,6 +1839,8 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
 
   // 15.1 Direktor oylik hisobotini Telegramga darhol yuborish: POST /api/director/send-telegram
   if (req.method === 'POST' && pathname === '/api/director/send-telegram') {
+    const auth = requirePanelAuth(req, res, true);
+    if (!auth) return;
     try {
       const result = await sendDirectorMonthlyReport(true);
       res.writeHead(result.sent ? 200 : 400, { 'Content-Type': 'application/json' });
@@ -1534,6 +1854,8 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
 
   // 15.2 To'lov qilmagan o'quvchilarga Telegram eslatma yuborish: POST /api/admin/send-payment-reminders
   if (req.method === 'POST' && pathname === '/api/admin/send-payment-reminders') {
+    const auth = requirePanelAuth(req, res, true);
+    if (!auth) return;
     try {
       const result = await sendPaymentReminders(true);
       res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -1545,8 +1867,10 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
     return;
   }
 
-  // 15.3 Barcha o'quvchilar va oylik to'lov holatlari (Admin Panel): GET /api/admin/students-payments
+  // 15.3 Barcha o'quvchilar va oylik to'lov holatlari (Ustoz / Admin): GET /api/admin/students-payments
   if (req.method === 'GET' && pathname === '/api/admin/students-payments') {
+    const auth = requirePanelAuth(req, res, false);
+    if (!auth) return;
     const overview = getStudentsPaymentOverview();
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ success: true, ...overview }));
@@ -1555,6 +1879,8 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
 
   // 15.4 Barcha o'quvchilar to'lov holatini Google Sheets ga majburiy sinxronlash: POST /api/admin/sync-payments-sheet
   if (req.method === 'POST' && pathname === '/api/admin/sync-payments-sheet') {
+    const auth = requirePanelAuth(req, res, true);
+    if (!auth) return;
     const result = await syncStudentsPaymentsToSheet();
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ success: !!result.ok, ...result }));
@@ -1803,18 +2129,48 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
     return;
   }
 
-  // 17. Statik fayllar
+  // 17. Statik fayllar (Faqat xavfsiz Mini App va chek rasmlari; JSON/JS/GS fayllarni yopish)
   let reqPath = pathname;
   if (reqPath === '/' || reqPath === '') {
     reqPath = '/index.html';
+  }
+
+  const isAllowedStatic = reqPath === '/index.html' || /^\/receipts\/[a-zA-Z0-9._-]+$/.test(reqPath);
+  if (!isAllowedStatic) {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('404 Sahifa topilmadi');
+    return;
   }
 
   const filePath = path.join(PUBLIC_DIR, reqPath);
   const ext = path.extname(filePath).toLowerCase();
   const contentType = MIME_TYPES[ext] || 'application/octet-stream';
 
-  fs.readFile(filePath, (err, content) => {
+  fs.readFile(filePath, async (err, content) => {
     if (err) {
+      if (err.code === 'ENOENT' && reqPath.startsWith('/receipts/')) {
+        // Render diski yangilanganda chek rasmini Telegram CDN (file_id) orqali tiklaymiz
+        const receiptId = path.basename(reqPath, ext);
+        const receipts = loadJSON(path.join(__dirname, 'receipts.json'), []);
+        const rec = receipts.find(r => r.receiptId === receiptId);
+        const cfgImg = getConfig();
+        if (rec?.telegramFileId && cfgImg.bot_token) {
+          try {
+            const gf = await fetch(`https://api.telegram.org/bot${cfgImg.bot_token}/getFile?file_id=${encodeURIComponent(rec.telegramFileId)}`);
+            const gfJson = await gf.json();
+            if (gfJson?.ok && gfJson.result?.file_path) {
+              const fileRes = await fetch(`https://api.telegram.org/file/bot${cfgImg.bot_token}/${gfJson.result.file_path}`);
+              if (fileRes.ok) {
+                const buf = Buffer.from(await fileRes.arrayBuffer());
+                try { fs.writeFileSync(filePath, buf); } catch (wErr) {}
+                res.writeHead(200, { 'Content-Type': 'image/jpeg' });
+                res.end(buf);
+                return;
+              }
+            }
+          } catch (tgErr) {}
+        }
+      }
       if (err.code === 'ENOENT') {
         res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
         res.end('404 Sahifa topilmadi');
