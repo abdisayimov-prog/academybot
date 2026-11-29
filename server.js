@@ -1569,7 +1569,9 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
     const teachers = loadJSON(TEACHERS_PATH) || [];
     const courseTitle = String(course || 'Umumiy kurs').trim();
     const courseLower = courseTitle.toLowerCase();
-    const prefLower = String(preferredTime || '').toLowerCase();
+    const matchedCourse = courses.find(c => String(c.name || '').trim().toLowerCase() === courseLower);
+    const effectiveTime = String(preferredTime || '').trim() || String(matchedCourse?.schedule || '').trim();
+    const prefLower = effectiveTime.toLowerCase();
     const phoneClean = cleanPhone(phone);
 
     // 1. Mos kursli guruhlarni qidirish
@@ -1586,7 +1588,8 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
     } else if (matchingGroups.length > 1) {
       // Vaqt bo'yicha eng mosini topish
       targetGroup = matchingGroups.find(g => {
-        const gt = `${g.name || ''} ${g.time || ''}`.toLowerCase();
+        const gt = `${g.name || ''} ${g.time || ''} ${g.days || ''}`.toLowerCase();
+        if (prefLower && gt.includes(prefLower)) return true;
         if (prefLower.includes('ertalab') && (gt.includes('ertalab') || gt.includes('09:') || gt.includes('10:') || gt.includes('11:'))) return true;
         if (prefLower.includes('tushdan') && (gt.includes('tush') || gt.includes('14:') || gt.includes('15:') || gt.includes('16:'))) return true;
         if (prefLower.includes('kech') && (gt.includes('kech') || gt.includes('18:') || gt.includes('19:') || gt.includes('20:'))) return true;
@@ -1594,24 +1597,27 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
       }) || matchingGroups[0];
     }
 
-    // 2. Agar bu kurs bo'yicha hali guruh ochilmagan bo'lsa -> avtomatik ochamiz
+    // 2. Agar bu kurs bo'yicha hali guruh ochilmagan bo'lsa -> kursning haqiqiy vaqti bilan avtomatik ochamiz
     if (!targetGroup) {
-      const matchedCourse = courses.find(c => String(c.name || '').trim().toLowerCase() === courseLower);
       const matchedTeacher = teachers.find(t => {
         const ac = String(t.assignedCourse || '').toLowerCase();
         return ac && !ac.includes('barcha') && (courseLower.includes(ac) || ac.includes(courseLower));
       }) || teachers[0];
 
       const cfgGrp = getConfig();
-      const scheduleStr = matchedCourse?.schedule || preferredTime || 'Dush-Chor-Jum';
+      const scheduleStr = matchedCourse?.schedule || effectiveTime || 'Moslashuvchan';
+      const labelSource = effectiveTime || scheduleStr || 'Asosiy';
+      const groupLabel = labelSource.includes('(') && !/^\d/.test(labelSource) && !/dush|sesh|chor|pay|jum|shan|yak/i.test(labelSource)
+        ? labelSource.split('(')[0].trim()
+        : labelSource;
       targetGroup = {
         id: Date.now() + Math.floor(Math.random() * 100),
-        name: `${courseTitle} (${preferredTime ? preferredTime.split('(')[0].trim() : 'Asosiy'})`,
+        name: `${courseTitle} (${groupLabel})`,
         course: courseTitle,
         teacherPhone: matchedTeacher?.phone || cfgGrp.admin_phone,
         teacherName: matchedTeacher?.name || cfgGrp.admin_name,
         days: scheduleStr,
-        time: preferredTime || scheduleStr,
+        time: effectiveTime || scheduleStr,
         students: []
       };
       groups.unshift(targetGroup);
@@ -1689,7 +1695,7 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
             parentPhone: data.parentPhone || '',
             course: data.course,
             amount: matchedCourse?.price || '',
-            preferredTime: data.preferredTime || 'Moslashuvchan',
+            preferredTime: data.preferredTime || matchedCourse?.schedule || assignedGroup?.time || 'Moslashuvchan',
             date: data.date || new Date().toISOString()
           });
           console.log(syncedDirectToSheet ? '✅ Google Sheets muvaffaqiyatli qabul qildi' : '⚠️ Google Sheets yozilmadi');
@@ -1729,7 +1735,7 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
 👤 <b>O'quvchi:</b> ${data.name || 'Noma\'lum'}
 📞 <b>Telefon:</b> ${data.phone || 'Ko\'rsatilmagan'}
 📚 <b>Kurs:</b> ${data.course || 'Umumiy'}${groupInfoLine}
-⏰ <b>Vaqti:</b> ${data.preferredTime || 'Moslashuvchan'}
+⏰ <b>Vaqti:</b> ${data.preferredTime || matchedCourse?.schedule || assignedGroup?.time || 'Moslashuvchan'}
 📅 <b>Vaqt:</b> ${new Date().toLocaleDateString('uz-UZ')} ${new Date().toLocaleTimeString('uz-UZ')}
 
 <i>Ma'lumotlar Google Sheets jadvaliga uzatildi ✅</i>

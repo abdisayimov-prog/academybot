@@ -3084,6 +3084,24 @@
       const c2 = document.getElementById('modalCourseName');
       if (c1) c1.value = courseName;
       if (c2) c2.value = courseName;
+
+      const timeSelect = document.getElementById('modalPreferredTime');
+      if (timeSelect) {
+        const matched = (allCoursesData || []).find(c => String(c.name || '').trim().toLowerCase() === String(courseName || '').trim().toLowerCase());
+        const sched = String(matched?.schedule || '').trim();
+        const defaults = [
+          'Ertalab (09:00 - 12:00)',
+          'Tushdan keyin (14:00 - 17:00)',
+          'Kechki (18:30 - 20:30)'
+        ];
+        if (sched) {
+          timeSelect.innerHTML = `<option value="${sched}" selected>Kurs vaqti: ${sched}</option>` +
+            defaults.filter(d => d.toLowerCase() !== sched.toLowerCase()).map(d => `<option value="${d}">${d}</option>`).join('');
+        } else {
+          timeSelect.innerHTML = defaults.map((d, idx) => `<option value="${d}"${idx === 2 ? ' selected' : ''}>${d}</option>`).join('');
+        }
+      }
+
       const modal = document.getElementById('enrollModal');
       if (modal) modal.classList.remove('hidden');
     }
@@ -3192,6 +3210,7 @@
     }
 
     async function completeChatEnrollment(courseName, studentName, cleanPhone) {
+      const matchedCourse = (allCoursesData || []).find(c => String(c?.name || '').trim().toLowerCase() === String(courseName || '').trim().toLowerCase());
       const payload = {
         action: 'ai_chat_enrollment',
         course: courseName,
@@ -3199,7 +3218,7 @@
         phone: cleanPhone,
         chatId: tg?.initDataUnsafe?.user?.id || null,
         source: 'webapp-ai',
-        preferredTime: 'Kechki (18:30 - 20:30)',
+        preferredTime: matchedCourse?.schedule || '',
         date: new Date().toISOString()
       };
 
