@@ -1561,6 +1561,63 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
     return;
   }
 
+  function extractScheduleProfile(text) {
+    const raw = String(text || '').trim().toLowerCase();
+    const hourMatch = raw.match(/(?:^|\D)(\d{1,2})[:.]\d{2}/);
+    const startHour = hourMatch ? Number(hourMatch[1]) : null;
+    let shift = null;
+    if (raw.includes('ertalab') || raw.includes('tong')) shift = 'morning';
+    else if (raw.includes('tush') || raw.includes('kunduz')) shift = 'afternoon';
+    else if (raw.includes('kech')) shift = 'evening';
+    else if (startHour !== null && !Number.isNaN(startHour)) {
+      if (startHour >= 6 && startHour < 13) shift = 'morning';
+      else if (startHour >= 13 && startHour < 18) shift = 'afternoon';
+      else if (startHour >= 18 && startHour <= 23) shift = 'evening';
+    }
+    const dayMatches = raw.match(/(?:^|[^a-z])(dush|sesh|chor|pay|jum|shan|yak)/g) || [];
+    const normalizedDays = [...new Set(dayMatches.map(m => m.replace(/^[^a-z]+/, '')))];
+    const daysKey = raw.includes('har kuni') ? 'dush-sesh-chor-pay-jum-shan-yak' : normalizedDays.join('-');
+    return { raw, startHour, shift, daysKey, timeToken: hourMatch ? hourMatch[0].replace(/^\D+/, '') : null };
+  }
+
+  function formatGroupLabel(rawSchedule) {
+    const cleaned = String(rawSchedule || '').replace(/\)+$/g, (m) => {
+      const openCount = (String(rawSchedule).match(/\(/g) || []).length;
+      const closeCount = (String(rawSchedule).match(/\)/g) || []).length;
+      return closeCount > openCount ? m.slice(0, Math.max(0, m.length - (closeCount - openCount))) : m;
+    }).trim();
+    const parenMatch = cleaned.match(/^(.+?)\s*\(([^()]+)\)$/);
+    if (parenMatch) {
+      const left = parenMatch[1].trim();
+      const right = parenMatch[2].trim();
+      if (/dush|sesh|chor|pay|jum|shan|yak|har kuni/i.test(left) && /\d{1,2}[:.]\d{2}/.test(right)) {
+        return `${left} • ${right}`;
+      }
+      if (!/^\d/.test(left) && !/dush|sesh|chor|pay|jum|shan|yak/i.test(left)) {
+        return left;
+      }
+      return `${left} • ${right}`;
+    }
+    return cleaned || 'Asosiy';
+  }
+
+  function scoreGroupTimeMatch(group, effectiveTime) {
+    const groupText = `${group.name || ''} ${group.time || ''} ${group.days || ''}`.trim();
+    const pref = extractScheduleProfile(effectiveTime);
+    const grp = extractScheduleProfile(groupText);
+    if (!pref.raw) return 2;
+    if (pref.raw && grp.raw.includes(pref.raw)) return 3;
+    if (pref.daysKey && grp.daysKey && pref.daysKey !== grp.daysKey) return 0;
+    if (pref.timeToken && grp.timeToken) {
+      if (pref.timeToken === grp.timeToken) return 3;
+      if (pref.startHour !== grp.startHour) return 0;
+    }
+    if (pref.shift && grp.shift) {
+      return pref.shift === grp.shift ? 2 : 0;
+    }
+    return (!pref.shift && !pref.timeToken) ? 1 : 0;
+  }
+
   // Ariza yuborgan o'quvchini mos guruhga avtomatik qo'shish yordamchisi
   function autoAssignStudentToGroup({ name, phone, parentPhone, course, preferredTime, chatId: dataChatId }) {
     if (!name && !phone) return null;
@@ -1571,10 +1628,9 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
     const courseLower = courseTitle.toLowerCase();
     const matchedCourse = courses.find(c => String(c.name || '').trim().toLowerCase() === courseLower);
     const effectiveTime = String(preferredTime || '').trim() || String(matchedCourse?.schedule || '').trim();
-    const prefLower = effectiveTime.toLowerCase();
     const phoneClean = cleanPhone(phone);
 
-    // 1. Mos kursli guruhlarni qidirish
+    // 1. Mos kursli guruhlarni qidirish va vaqt mosligini tekshirish
     const matchingGroups = groups.filter(g => {
       const gc = String(g.course || '').trim().toLowerCase();
       const gn = String(g.name || '').trim().toLowerCase();
@@ -1583,21 +1639,17 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
     });
 
     let targetGroup = null;
-    if (matchingGroups.length === 1) {
-      targetGroup = matchingGroups[0];
-    } else if (matchingGroups.length > 1) {
-      // Vaqt bo'yicha eng mosini topish
-      targetGroup = matchingGroups.find(g => {
-        const gt = `${g.name || ''} ${g.time || ''} ${g.days || ''}`.toLowerCase();
-        if (prefLower && gt.includes(prefLower)) return true;
-        if (prefLower.includes('ertalab') && (gt.includes('ertalab') || gt.includes('09:') || gt.includes('10:') || gt.includes('11:'))) return true;
-        if (prefLower.includes('tushdan') && (gt.includes('tush') || gt.includes('14:') || gt.includes('15:') || gt.includes('16:'))) return true;
-        if (prefLower.includes('kech') && (gt.includes('kech') || gt.includes('18:') || gt.includes('19:') || gt.includes('20:'))) return true;
-        return false;
-      }) || matchingGroups[0];
+    if (matchingGroups.length > 0) {
+      const scored = matchingGroups
+        .map(g => ({ g, score: scoreGroupTimeMatch(g, effectiveTime) }))
+        .filter(item => item.score > 0)
+        .sort((a, b) => b.score - a.score);
+      if (scored.length > 0) {
+        targetGroup = scored[0].g;
+      }
     }
 
-    // 2. Agar bu kurs bo'yicha hali guruh ochilmagan bo'lsa -> kursning haqiqiy vaqti bilan avtomatik ochamiz
+    // 2. Mos vaqtli guruh topilmasa -> kursning haqiqiy vaqti bilan yangi guruh ochamiz
     if (!targetGroup) {
       const matchedTeacher = teachers.find(t => {
         const ac = String(t.assignedCourse || '').toLowerCase();
@@ -1607,9 +1659,7 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
       const cfgGrp = getConfig();
       const scheduleStr = matchedCourse?.schedule || effectiveTime || 'Moslashuvchan';
       const labelSource = effectiveTime || scheduleStr || 'Asosiy';
-      const groupLabel = labelSource.includes('(') && !/^\d/.test(labelSource) && !/dush|sesh|chor|pay|jum|shan|yak/i.test(labelSource)
-        ? labelSource.split('(')[0].trim()
-        : labelSource;
+      const groupLabel = formatGroupLabel(labelSource);
       targetGroup = {
         id: Date.now() + Math.floor(Math.random() * 100),
         name: `${courseTitle} (${groupLabel})`,

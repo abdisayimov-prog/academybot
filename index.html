@@ -460,14 +460,30 @@
               <div>
                 <input type="text" id="newGroupName" required placeholder="Guruh nomi (masalan: IELTS 15:00 Kunduzgi)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
               </div>
-              <div class="grid grid-cols-2 gap-2">
-                <select id="newGroupDays" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
-                  <option value="Dush-Chor-Jum">Dush-Chor-Jum</option>
-                  <option value="Sesh-Pay-Shan">Sesh-Pay-Shan</option>
-                  <option value="Har kuni">Har kuni</option>
-                  <option value="Dam olish (Shanba-Yak)">Shanba-Yakshanba</option>
-                </select>
-                <input type="text" id="newGroupTime" required placeholder="Vaqt (15:00 - 17:00)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+              <div class="bg-slate-900/60 border border-slate-700/80 rounded-xl p-2.5 space-y-2">
+                <div class="flex items-center justify-between gap-1 flex-wrap">
+                  <span class="text-[11px] font-semibold text-slate-300">Dars kunlari (7 kundan tanlang)</span>
+                  <div class="flex gap-1">
+                    <button type="button" onclick="applySchedulePreset('group', 'odd')" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[9px] text-slate-300 font-semibold border border-slate-700">D-Ch-J</button>
+                    <button type="button" onclick="applySchedulePreset('group', 'even')" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[9px] text-slate-300 font-semibold border border-slate-700">S-P-Sh</button>
+                    <button type="button" onclick="applySchedulePreset('group', '5day')" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[9px] text-slate-300 font-semibold border border-slate-700">5 kun</button>
+                    <button type="button" onclick="applySchedulePreset('group', '6day')" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[9px] text-slate-300 font-semibold border border-slate-700">6 kun</button>
+                  </div>
+                </div>
+                <div id="groupScheduleDays" class="grid grid-cols-7 gap-1"></div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="block text-[10px] text-slate-400 mb-0.5">Boshlanish vaqti</label>
+                    <select id="groupStartTime" onchange="syncSchedulePicker('group', true)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white focus:outline-none focus:border-indigo-500"></select>
+                  </div>
+                  <div>
+                    <label class="block text-[10px] text-slate-400 mb-0.5">Tugash vaqti</label>
+                    <select id="groupEndTime" onchange="syncSchedulePicker('group', false)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white focus:outline-none focus:border-indigo-500"></select>
+                  </div>
+                </div>
+                <div id="groupSchedulePreview" class="text-[11px] text-indigo-300 font-medium pt-0.5">📅 Kun va vaqt tanlanmagan</div>
+                <input type="hidden" id="newGroupDays" value="">
+                <input type="hidden" id="newGroupTime" value="">
               </div>
               <button type="submit" class="w-full py-2.5 rounded-xl gradient-brand text-white font-bold text-xs shadow-md active:scale-95 flex items-center justify-center gap-1.5">
                 <i class="fa-solid fa-plus"></i> Yangi Guruhni Saqlash
@@ -525,15 +541,33 @@
                   <input type="text" id="newCoursePrice" required placeholder="850 000 so'm" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
                 </div>
               </div>
-              <div class="grid grid-cols-2 gap-2">
-                <div>
-                  <label class="block text-[11px] font-semibold text-slate-400 mb-1">Dars kunlari / vaqti</label>
-                  <input type="text" id="newCourseSchedule" placeholder="Dush-Chor-Jum 18:30" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+              <div class="bg-slate-900/60 border border-slate-700/80 rounded-xl p-2.5 space-y-2">
+                <div class="flex items-center justify-between gap-1 flex-wrap">
+                  <span class="text-[11px] font-semibold text-slate-300">Dars kunlari (7 kundan tanlang)</span>
+                  <div class="flex gap-1">
+                    <button type="button" onclick="applySchedulePreset('course', 'odd')" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[9px] text-slate-300 font-semibold border border-slate-700">D-Ch-J</button>
+                    <button type="button" onclick="applySchedulePreset('course', 'even')" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[9px] text-slate-300 font-semibold border border-slate-700">S-P-Sh</button>
+                    <button type="button" onclick="applySchedulePreset('course', '5day')" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[9px] text-slate-300 font-semibold border border-slate-700">5 kun</button>
+                    <button type="button" onclick="applySchedulePreset('course', '6day')" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[9px] text-slate-300 font-semibold border border-slate-700">6 kun</button>
+                  </div>
                 </div>
-                <div>
-                  <label class="block text-[11px] font-semibold text-slate-400 mb-1">Belgisi (ixtiyoriy)</label>
-                  <input type="text" id="newCourseBadge" placeholder="TOP Kurs ⭐" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+                <div id="courseScheduleDays" class="grid grid-cols-7 gap-1"></div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="block text-[10px] text-slate-400 mb-0.5">Boshlanish vaqti</label>
+                    <select id="courseStartTime" onchange="syncSchedulePicker('course', true)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white focus:outline-none focus:border-indigo-500"></select>
+                  </div>
+                  <div>
+                    <label class="block text-[10px] text-slate-400 mb-0.5">Tugash vaqti</label>
+                    <select id="courseEndTime" onchange="syncSchedulePicker('course', false)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white focus:outline-none focus:border-indigo-500"></select>
+                  </div>
                 </div>
+                <div id="courseSchedulePreview" class="text-[11px] text-indigo-300 font-medium pt-0.5">📅 Kun va vaqt tanlanmagan</div>
+                <input type="hidden" id="newCourseSchedule" value="">
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-400 mb-1">Belgisi (ixtiyoriy)</label>
+                <input type="text" id="newCourseBadge" placeholder="TOP Kurs ⭐" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
               </div>
               <div>
                 <label class="block text-[11px] font-semibold text-slate-400 mb-1">Qisqa tavsif</label>
@@ -1971,12 +2005,123 @@
       }
     }
 
+    const SCHEDULE_WEEKDAYS = ['Dush', 'Sesh', 'Chor', 'Pay', 'Jum', 'Shan', 'Yak'];
+    const SCHEDULE_PRESETS = {
+      odd: ['Dush', 'Chor', 'Jum'],
+      even: ['Sesh', 'Pay', 'Shan'],
+      '5day': ['Dush', 'Sesh', 'Chor', 'Pay', 'Jum'],
+      '6day': ['Dush', 'Sesh', 'Chor', 'Pay', 'Jum', 'Shan']
+    };
+    const schedulePickerState = { course: new Set(), group: new Set() };
+
+    function buildTimeSlotsHtml(placeholder) {
+      let opts = `<option value="">${placeholder}</option>`;
+      for (let m = 7 * 60; m <= 22 * 60; m += 30) {
+        const hh = String(Math.floor(m / 60)).padStart(2, '0');
+        const mm = String(m % 60).padStart(2, '0');
+        const val = `${hh}:${mm}`;
+        opts += `<option value="${val}">${val}</option>`;
+      }
+      return opts;
+    }
+
+    function renderScheduleDays(scope) {
+      const wrap = document.getElementById(`${scope}ScheduleDays`);
+      if (!wrap) return;
+      const selected = schedulePickerState[scope];
+      wrap.innerHTML = SCHEDULE_WEEKDAYS.map(day => {
+        const active = selected.has(day);
+        const cls = active
+          ? 'bg-indigo-600 text-white border-indigo-400 shadow-sm'
+          : 'bg-slate-900 text-slate-400 border-slate-700 hover:border-slate-500';
+        return `<button type="button" onclick="toggleScheduleDay('${scope}', '${day}')" class="py-1.5 rounded-lg border text-[10px] font-bold transition-all active:scale-95 ${cls}">${day}</button>`;
+      }).join('');
+    }
+
+    function toggleScheduleDay(scope, day) {
+      const selected = schedulePickerState[scope];
+      if (selected.has(day)) selected.delete(day);
+      else selected.add(day);
+      renderScheduleDays(scope);
+      syncSchedulePicker(scope, false);
+    }
+
+    function applySchedulePreset(scope, presetKey) {
+      const preset = SCHEDULE_PRESETS[presetKey] || [];
+      schedulePickerState[scope] = new Set(preset);
+      renderScheduleDays(scope);
+      syncSchedulePicker(scope, false);
+    }
+
+    function syncSchedulePicker(scope, startChanged) {
+      const startEl = document.getElementById(`${scope}StartTime`);
+      const endEl = document.getElementById(`${scope}EndTime`);
+      const previewEl = document.getElementById(`${scope}SchedulePreview`);
+      const selectedDays = SCHEDULE_WEEKDAYS.filter(d => schedulePickerState[scope].has(d));
+
+      if (startChanged && startEl && endEl && startEl.value) {
+        const [sh, sm] = startEl.value.split(':').map(Number);
+        const endMinutes = Math.min(22 * 60, sh * 60 + sm + 120);
+        const autoEnd = `${String(Math.floor(endMinutes / 60)).padStart(2, '0')}:${String(endMinutes % 60).padStart(2, '0')}`;
+        if (!endEl.value || endEl.value <= startEl.value) {
+          endEl.value = autoEnd;
+        }
+      }
+
+      const startVal = startEl ? startEl.value : '';
+      const endVal = endEl ? endEl.value : '';
+      const daysStr = selectedDays.length === 7 ? 'Har kuni' : selectedDays.join('-');
+      const timeStr = startVal ? (endVal && endVal > startVal ? `${startVal}-${endVal}` : startVal) : '';
+      const fullSchedule = daysStr && timeStr ? `${daysStr} (${timeStr})` : (daysStr || timeStr || '');
+
+      if (scope === 'course') {
+        const hidden = document.getElementById('newCourseSchedule');
+        if (hidden) hidden.value = fullSchedule;
+      } else {
+        const daysInput = document.getElementById('newGroupDays');
+        const timeInput = document.getElementById('newGroupTime');
+        if (daysInput) daysInput.value = daysStr;
+        if (timeInput) timeInput.value = timeStr;
+      }
+
+      if (previewEl) {
+        previewEl.textContent = fullSchedule
+          ? `📅 ${fullSchedule}`
+          : '📅 Kun va vaqt tanlanmagan';
+      }
+    }
+
+    function resetSchedulePicker(scope) {
+      schedulePickerState[scope].clear();
+      const startEl = document.getElementById(`${scope}StartTime`);
+      const endEl = document.getElementById(`${scope}EndTime`);
+      if (startEl) startEl.value = '';
+      if (endEl) endEl.value = '';
+      renderScheduleDays(scope);
+      syncSchedulePicker(scope, false);
+    }
+
+    function initSchedulePickers() {
+      ['course', 'group'].forEach(scope => {
+        const startEl = document.getElementById(`${scope}StartTime`);
+        const endEl = document.getElementById(`${scope}EndTime`);
+        if (startEl && !startEl.options.length) startEl.innerHTML = buildTimeSlotsHtml('Boshlanish');
+        if (endEl && !endEl.options.length) endEl.innerHTML = buildTimeSlotsHtml('Tugash');
+        renderScheduleDays(scope);
+        syncSchedulePicker(scope, false);
+      });
+    }
+    initSchedulePickers();
+
     // Yangi guruh ochish formasi
     async function handleCreateGroup(e) {
       e.preventDefault();
       const name = document.getElementById('newGroupName').value.trim();
-      const days = document.getElementById('newGroupDays').value;
+      const days = document.getElementById('newGroupDays').value.trim();
       const time = document.getElementById('newGroupTime').value.trim();
+      if (!days || !time) {
+        return alert('Iltimos, dars kunlari va boshlanish vaqtini tanlang!');
+      }
 
       const payload = {
         name,
@@ -1997,6 +2142,7 @@
         if (data.success) {
           alert(`✅ Yangi guruh ochildi: ${name}!`);
           document.getElementById('createGroupForm').reset();
+          resetSchedulePicker('group');
           fetchTeacherGroups();
         } else {
           alert('Xatolik: ' + data.message);
@@ -2690,6 +2836,13 @@
 
     async function handleAddCourse(e) {
       e.preventDefault();
+      syncSchedulePicker('course', false);
+      const schedule = document.getElementById('newCourseSchedule').value.trim();
+      const startTime = document.getElementById('courseStartTime')?.value || '';
+      if (!schedulePickerState.course.size || !startTime || !schedule) {
+        return alert('Iltimos, dars kunlari va boshlanish vaqtini tanlang!');
+      }
+
       const btn = document.getElementById('btnAddCourseSubmit');
       btn.disabled = true;
       btn.innerHTML = '<i class="fa-solid fa-spinner animate-spin"></i> Saqlanmoqda...';
@@ -2698,7 +2851,7 @@
         name: document.getElementById('newCourseName').value.trim(),
         category: document.getElementById('newCourseCategory').value,
         price: document.getElementById('newCoursePrice').value.trim(),
-        schedule: document.getElementById('newCourseSchedule').value.trim(),
+        schedule,
         badge: document.getElementById('newCourseBadge').value.trim(),
         description: document.getElementById('newCourseDesc').value.trim()
       };
@@ -2713,6 +2866,7 @@
         if (data.success) {
           alert(`✅ Yangi kurs e'lon qilindi: ${payload.name}!\n\nEndi Auto-SMM bo'limida ushbu kurs birinchida tayyor turibdi — 1 bosish bilan kanalga chiqarishingiz mumkin.`);
           document.getElementById('addCourseForm').reset();
+          resetSchedulePicker('course');
           fetchCourses(true);
         } else {
           alert('Xatolik: ' + data.message);
