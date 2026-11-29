@@ -79,6 +79,8 @@ function getConfig() {
     admin_name: (process.env.ADMIN_NAME || fileCfg.admin_name || 'Administrator').trim(),
     n8n_chat_webhook: (process.env.N8N_CHAT_WEBHOOK || fileCfg.n8n_chat_webhook || 'https://abdisayimov.app.n8n.cloud/webhook/apex-chat').trim(),
     n8n_lead_webhook: (process.env.N8N_LEAD_WEBHOOK || fileCfg.n8n_lead_webhook || 'https://abdisayimov.app.n8n.cloud/webhook/apex-lead').trim(),
+    gemini_api_key: (process.env.GEMINI_API_KEY || fileCfg.gemini_api_key || '').trim(),
+    groq_api_key: (process.env.GROQ_API_KEY || fileCfg.groq_api_key || '').trim(),
     last_payment_reminder_date: fileCfg.last_payment_reminder_date || '',
     last_director_report_month: fileCfg.last_director_report_month || ''
   };
@@ -102,7 +104,7 @@ function saveConfig(updates = {}) {
   try {
     fs.writeFileSync(CONFIG_PATH, JSON.stringify(merged, null, 2), 'utf8');
   } catch (e) {}
-  const publicKeys = ['channel_username', 'center_name', 'center_tagline', 'center_address', 'center_phone', 'center_logo', 'center_card_number', 'center_card_holder', 'admin_phone', 'admin_name'];
+  const publicKeys = ['channel_username', 'center_name', 'center_tagline', 'center_address', 'center_phone', 'center_logo', 'center_card_number', 'center_card_holder', 'admin_phone', 'admin_name', 'gemini_api_key', 'groq_api_key'];
   if (publicKeys.some(k => updates[k] !== undefined)) {
     pushStateToSheets('settings', {
       channel_username: merged.channel_username || '',
@@ -114,7 +116,9 @@ function saveConfig(updates = {}) {
       center_card_number: merged.center_card_number || '',
       center_card_holder: merged.center_card_holder || '',
       admin_phone: merged.admin_phone || '',
-      admin_name: merged.admin_name || ''
+      admin_name: merged.admin_name || '',
+      gemini_api_key: merged.gemini_api_key || '',
+      groq_api_key: merged.groq_api_key || ''
     });
   }
   return merged;
@@ -244,7 +248,7 @@ async function syncAllFromSheets(force = false) {
           try { fileCfg = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8')); } catch (e) {}
         }
         let changed = false;
-        const syncableKeys = ['channel_username', 'center_name', 'center_tagline', 'center_address', 'center_phone', 'center_logo', 'center_card_number', 'center_card_holder', 'admin_phone', 'admin_name'];
+        const syncableKeys = ['channel_username', 'center_name', 'center_tagline', 'center_address', 'center_phone', 'center_logo', 'center_card_number', 'center_card_holder', 'admin_phone', 'admin_name', 'gemini_api_key', 'groq_api_key'];
         for (const k of syncableKeys) {
           if (data.state.settings[k] && !fileCfg[k]) {
             fileCfg[k] = data.state.settings[k];

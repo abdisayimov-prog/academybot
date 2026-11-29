@@ -902,6 +902,26 @@
               </div>
             </form>
           </div>
+
+          <!-- Native AI Engine Sozlamalari (n8n'siz Tezkor AI) -->
+          <div class="glass-card rounded-2xl p-4 border border-purple-500/20 shadow-lg">
+            <div class="flex items-center justify-between mb-1">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-white flex items-center gap-1.5">
+                <i class="fa-solid fa-robot text-purple-400"></i> AI Maslahatchi (Gemini / Groq)
+              </h4>
+              <span id="adminAiStatusBadge" class="text-[10px] px-2 py-0.5 rounded-full font-bold bg-slate-800 text-slate-300">Tekshirilmoqda...</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mb-2.5 leading-relaxed">
+              Google AI Studio (`GEMINI_API_KEY`) yoki Groq kalitini kiritsangiz, bot <b>n8n'siz</b> 1 soniyada to'g'ridan-to'g'ri ishlaydi.
+            </p>
+            <form id="adminAiKeyForm" onsubmit="saveAiKeySettings(event)" class="space-y-2">
+              <input type="password" id="adminGeminiKeyInput" placeholder="Gemini API Key (AIzaSy... — bo'sh qoldirsa o'zgarmaydi)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-purple-500">
+              <input type="password" id="adminGroqKeyInput" placeholder="Groq API Key (gsk_... — ixtiyoriy zaxira)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-purple-500">
+              <button type="submit" id="btnSaveAiKeys" class="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs shadow-md active:scale-95 flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-key"></i> AI Kalitini Saqlash
+              </button>
+            </form>
+          </div>
         </div>
 
       </div>
@@ -1377,6 +1397,20 @@
       renderLogoSlot('settingCenterLogoPreview', 'settingCenterLogoFallback', cLogo);
       renderCenterCardUI(cCardNum, cCardHolder);
 
+      const aiBadge = document.getElementById('adminAiStatusBadge');
+      if (aiBadge) {
+        if (centerSettings.ai_provider === 'gemini') {
+          aiBadge.className = 'text-[10px] px-2 py-0.5 rounded-full font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+          aiBadge.textContent = '🟢 Gemini (Native)';
+        } else if (centerSettings.ai_provider === 'groq') {
+          aiBadge.className = 'text-[10px] px-2 py-0.5 rounded-full font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+          aiBadge.textContent = '🟢 Groq (Native)';
+        } else {
+          aiBadge.className = 'text-[10px] px-2 py-0.5 rounded-full font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30';
+          aiBadge.textContent = '🟡 Zaxira n8n';
+        }
+      }
+
       const brandEl = document.getElementById('centerBrandTitle');
       if (brandEl) brandEl.textContent = cName;
       const heroEl = document.getElementById('heroCenterTitle');
@@ -1501,6 +1535,40 @@
         if (data.success) {
           applyCenterSettings(data);
           alert('✅ To\'lov kartasi saqlandi! Endi barcha o\'quvchilarga ko\'rinadi.');
+        } else {
+          alert(`❌ Xatolik: ${data.error || 'Saqlab bo\'lmadi'}`);
+        }
+      } catch (err) {
+        alert('Server bilan bog\'lanishda xatolik');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function saveAiKeySettings(e) {
+      if (e) e.preventDefault();
+      const geminiKey = document.getElementById('adminGeminiKeyInput')?.value?.trim() || '';
+      const groqKey = document.getElementById('adminGroqKeyInput')?.value?.trim() || '';
+      if (!geminiKey && !groqKey) {
+        alert('Kamida bitta kalit (Gemini yoki Groq) kiriting!');
+        return;
+      }
+      const btn = document.getElementById('btnSaveAiKeys');
+      if (btn) btn.disabled = true;
+      try {
+        const payload = {};
+        if (geminiKey) payload.gemini_api_key = geminiKey;
+        if (groqKey) payload.groq_api_key = groqKey;
+        const res = await fetch('/api/settings/center', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.success) {
+          applyCenterSettings(data);
+          document.getElementById('adminAiKeyForm')?.reset();
+          alert(`✅ AI kaliti saqlandi! Hozirgi faol tizim: ${String(data.ai_provider || '').toUpperCase()} (n8n'siz)`);
         } else {
           alert(`❌ Xatolik: ${data.error || 'Saqlab bo\'lmadi'}`);
         }

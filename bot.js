@@ -10,6 +10,7 @@ const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const storage = require('./storage.js');
+const aiAgent = require('./ai_agent.js');
 
 const TEACHERS_PATH = path.join(__dirname, 'teachers.json');
 const RECEIPTS_PATH = path.join(__dirname, 'receipts.json');
@@ -192,35 +193,10 @@ function getAuthorizedUser(chatId) {
   return null;
 }
 
-// Savolni to'g'ridan-to'g'ri n8n apex-chat Webhookiga uzatish
+// Savolni Native AI Agent (Gemini / Groq) yoki zaxira n8n ga uzatish
 async function forwardToN8n(question, chatId, user = {}) {
-  const cfg = storage.getConfig();
-  const chatWebhook = cfg.n8n_chat_webhook || N8N_CHAT_WEBHOOK;
-  const response = await fetch(chatWebhook, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      question,
-      message: question,
-      user_id: String(chatId),
-      chat_id: chatId,
-      name: user.name || '',
-      phone: user.rawPhone || ''
-    })
-  });
-
-  if (!response.ok) {
-    throw new Error(`n8n HTTP ${response.status}`);
-  }
-
-  const rawText = await response.text();
-  let reply = rawText;
-  try {
-    const data = JSON.parse(rawText);
-    const item = Array.isArray(data) ? data[0] : data;
-    reply = item?.answer || item?.output || item?.text || item?.message || rawText;
-  } catch (e) {}
-
+  const result = await aiAgent.ask(question, chatId, user);
+  const reply = result?.answer || '';
   return String(reply)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')

@@ -4,6 +4,7 @@ const path = require('path');
 const url = require('url');
 const https = require('https');
 const storage = require('./storage.js');
+const aiAgent = require('./ai_agent.js');
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC_DIR = __dirname;
@@ -1337,7 +1338,10 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
       center_card_number: cfg.center_card_number || '',
       center_card_holder: cfg.center_card_holder || '',
       admin_name: cfg.admin_name,
-      bot_username: cfg.bot_username
+      bot_username: cfg.bot_username,
+      has_gemini_key: !!cfg.gemini_api_key,
+      has_groq_key: !!cfg.groq_api_key,
+      ai_provider: cfg.gemini_api_key ? 'gemini' : (cfg.groq_api_key ? 'groq' : 'n8n')
     }));
     return;
   }
@@ -1356,6 +1360,8 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
         if (typeof data.channel_username === 'string') updates.channel_username = storage.normalizeChannelTarget(data.channel_username);
         if (typeof data.center_card_number === 'string') updates.center_card_number = data.center_card_number.trim();
         if (typeof data.center_card_holder === 'string') updates.center_card_holder = data.center_card_holder.trim();
+        if (typeof data.gemini_api_key === 'string') updates.gemini_api_key = data.gemini_api_key.trim();
+        if (typeof data.groq_api_key === 'string') updates.groq_api_key = data.groq_api_key.trim();
         if (typeof data.center_logo === 'string') {
           const logoVal = data.center_logo.trim();
           if (logoVal.length > 42000) {
@@ -1377,7 +1383,10 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
           center_phone: cfg.center_phone,
           center_logo: cfg.center_logo || '',
           center_card_number: cfg.center_card_number || '',
-          center_card_holder: cfg.center_card_holder || ''
+          center_card_holder: cfg.center_card_holder || '',
+          has_gemini_key: !!cfg.gemini_api_key,
+          has_groq_key: !!cfg.groq_api_key,
+          ai_provider: cfg.gemini_api_key ? 'gemini' : (cfg.groq_api_key ? 'groq' : 'n8n')
         }));
       } catch (e) {
         res.writeHead(400, { 'Content-Type': 'application/json' });
@@ -1387,22 +1396,18 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
     return;
   }
 
-  // 14.1.1 AI Chat Proxy (n8n URL yashirin qolishi uchun): POST /api/ai-chat
+  // 14.1.1 Native AI Chat (Gemini / Groq, bo'lmasa zaxira n8n): POST /api/ai-chat
   if (req.method === 'POST' && pathname === '/api/ai-chat') {
     let body = '';
     req.on('data', chunk => body += chunk.toString());
     req.on('end', async () => {
       try {
         const data = JSON.parse(body || '{}');
-        const cfgChat = getConfig();
-        const r = await fetch(cfgChat.n8n_chat_webhook, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(data)
-        });
-        const raw = await r.text();
-        res.writeHead(r.status, { 'Content-Type': 'application/json' });
-        res.end(raw);
+        const q = data.question || data.message || '';
+        const sessionKey = data.chat_id || data.user_id || 'guest';
+        const result = await aiAgent.ask(q, sessionKey, { name: data.name || '', phone: data.phone || '' });
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: true, answer: result.answer, provider: result.provider }));
       } catch (e) {
         res.writeHead(502, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ success: false, error: e.message }));
