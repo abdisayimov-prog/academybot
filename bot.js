@@ -17,7 +17,6 @@ const RECEIPTS_PATH = path.join(__dirname, 'receipts.json');
 const USERS_PATH = path.join(__dirname, 'users.json');
 const COURSES_PATH = path.join(__dirname, 'courses.json');
 const GROUPS_PATH = path.join(__dirname, 'groups.json');
-const N8N_CHAT_WEBHOOK = 'https://abdisayimov.app.n8n.cloud/webhook/apex-chat';
 
 const { cleanPhone, loadJSON, saveJSON } = storage;
 

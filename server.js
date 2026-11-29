@@ -1831,9 +1831,13 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
 });
 
 server.listen(PORT, '0.0.0.0', () => {
+  const bootCfg = getConfig();
   console.log(`===============================================`);
-  console.log(`🚀 Apex Academy Master Tizim Serveri Ishga Tushdi!`);
+  console.log(`🚀 ${bootCfg.center_name} (@${bootCfg.bot_username}) Serveri Ishga Tushdi!`);
   console.log(`👉 Lokal manzil: http://localhost:${PORT}`);
+  if (!bootCfg.google_sheet_url) {
+    console.warn(`⚠️ GOOGLE_SHEET_URL kiritilmagan — ma'lumotlar faqat lokal JSON da saqlanadi.`);
+  }
   console.log(`===============================================`);
   storage.syncAllFromSheets(true).then(() => {
     syncStudentsPaymentsToSheet().catch(() => {});

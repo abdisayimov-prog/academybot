@@ -53,6 +53,12 @@ function normalizeChannelTarget(raw) {
   return ch.startsWith('@') ? ch : '@' + ch;
 }
 
+function pickEditable(fileVal, envVal, fallback = '', allowEmptyOverride = false) {
+  if (typeof fileVal === 'string' && (allowEmptyOverride || fileVal.trim())) return fileVal.trim();
+  if (typeof envVal === 'string' && envVal.trim()) return envVal.trim();
+  return String(fallback || '').trim();
+}
+
 function getConfig() {
   let fileCfg = {};
   if (fs.existsSync(CONFIG_PATH)) {
@@ -60,27 +66,31 @@ function getConfig() {
       fileCfg = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
     } catch (e) {}
   }
+  const botUsername = (process.env.BOT_USERNAME || fileCfg.bot_username || 'eduwithn8n_bot').trim();
+  const isLegacyDemoBot = botUsername === 'eduwithn8n_bot';
+  const configuredSheetUrl = pickEditable(fileCfg.google_sheet_url, process.env.GOOGLE_SHEET_URL, '');
+
   return {
     bot_token: (process.env.BOT_TOKEN || fileCfg.bot_token || '').trim(),
-    bot_username: (process.env.BOT_USERNAME || fileCfg.bot_username || 'eduwithn8n_bot').trim(),
+    bot_username: botUsername,
     web_app_url: (process.env.WEB_APP_URL || (process.env.RENDER_EXTERNAL_URL ? process.env.RENDER_EXTERNAL_URL : null) || fileCfg.web_app_url || '').trim(),
     admin_chat_id: process.env.ADMIN_CHAT_ID ? Number(process.env.ADMIN_CHAT_ID) : (fileCfg.admin_chat_id || 5565743745),
-    channel_username: normalizeChannelTarget(process.env.CHANNEL_USERNAME || fileCfg.channel_username || ''),
-    google_sheet_url: (process.env.GOOGLE_SHEET_URL || fileCfg.google_sheet_url || DEFAULT_GOOGLE_SHEET_URL).trim(),
+    channel_username: normalizeChannelTarget(pickEditable(fileCfg.channel_username, process.env.CHANNEL_USERNAME, '', true)),
+    google_sheet_url: configuredSheetUrl || (isLegacyDemoBot ? DEFAULT_GOOGLE_SHEET_URL : ''),
     enable_n8n_lead_webhook: process.env.ENABLE_N8N_LEAD_WEBHOOK === 'true' || !!fileCfg.enable_n8n_lead_webhook,
-    center_name: (process.env.CENTER_NAME || fileCfg.center_name || 'Apex Academy').trim(),
-    center_tagline: (process.env.CENTER_TAGLINE || fileCfg.center_tagline || 'Bilim va Kelajak Maskani').trim(),
-    center_address: (process.env.CENTER_ADDRESS || fileCfg.center_address || 'Qashqadaryo viloyati, Qarshi shahri').trim(),
-    center_phone: (process.env.CENTER_PHONE || fileCfg.center_phone || '+998 95 901 14 45').trim(),
-    center_logo: (process.env.CENTER_LOGO || fileCfg.center_logo || '').trim(),
-    center_card_number: (process.env.CENTER_CARD_NUMBER || fileCfg.center_card_number || '').trim(),
-    center_card_holder: (process.env.CENTER_CARD_HOLDER || fileCfg.center_card_holder || '').trim(),
-    admin_phone: (process.env.ADMIN_PHONE || fileCfg.admin_phone || '+998959011445').trim(),
-    admin_name: (process.env.ADMIN_NAME || fileCfg.admin_name || 'Administrator').trim(),
-    n8n_chat_webhook: (process.env.N8N_CHAT_WEBHOOK || fileCfg.n8n_chat_webhook || 'https://abdisayimov.app.n8n.cloud/webhook/apex-chat').trim(),
-    n8n_lead_webhook: (process.env.N8N_LEAD_WEBHOOK || fileCfg.n8n_lead_webhook || 'https://abdisayimov.app.n8n.cloud/webhook/apex-lead').trim(),
-    gemini_api_key: (process.env.GEMINI_API_KEY || fileCfg.gemini_api_key || '').trim(),
-    groq_api_key: (process.env.GROQ_API_KEY || fileCfg.groq_api_key || '').trim(),
+    center_name: pickEditable(fileCfg.center_name, process.env.CENTER_NAME, 'Apex Academy'),
+    center_tagline: pickEditable(fileCfg.center_tagline, process.env.CENTER_TAGLINE, 'Bilim va Kelajak Maskani'),
+    center_address: pickEditable(fileCfg.center_address, process.env.CENTER_ADDRESS, "O'zbekiston"),
+    center_phone: pickEditable(fileCfg.center_phone, process.env.CENTER_PHONE, '+998 95 901 14 45'),
+    center_logo: pickEditable(fileCfg.center_logo, process.env.CENTER_LOGO, '', true),
+    center_card_number: pickEditable(fileCfg.center_card_number, process.env.CENTER_CARD_NUMBER, '', true),
+    center_card_holder: pickEditable(fileCfg.center_card_holder, process.env.CENTER_CARD_HOLDER, '', true),
+    admin_phone: pickEditable(fileCfg.admin_phone, process.env.ADMIN_PHONE, '+998959011445'),
+    admin_name: pickEditable(fileCfg.admin_name, process.env.ADMIN_NAME, 'Administrator'),
+    n8n_chat_webhook: pickEditable(fileCfg.n8n_chat_webhook, process.env.N8N_CHAT_WEBHOOK, isLegacyDemoBot ? 'https://abdisayimov.app.n8n.cloud/webhook/apex-chat' : '', true),
+    n8n_lead_webhook: pickEditable(fileCfg.n8n_lead_webhook, process.env.N8N_LEAD_WEBHOOK, isLegacyDemoBot ? 'https://abdisayimov.app.n8n.cloud/webhook/apex-lead' : '', true),
+    gemini_api_key: pickEditable(fileCfg.gemini_api_key, process.env.GEMINI_API_KEY, '', true),
+    groq_api_key: pickEditable(fileCfg.groq_api_key, process.env.GROQ_API_KEY, '', true),
     last_payment_reminder_date: fileCfg.last_payment_reminder_date || '',
     last_director_report_month: fileCfg.last_director_report_month || ''
   };
@@ -139,22 +149,16 @@ function loadJSON(filePath, def = []) {
 
 async function pushToSheets(payload) {
   const sheetUrl = getConfig().google_sheet_url;
-  const candidates = [sheetUrl];
-  if (DEFAULT_GOOGLE_SHEET_URL && sheetUrl !== DEFAULT_GOOGLE_SHEET_URL) {
-    candidates.push(DEFAULT_GOOGLE_SHEET_URL);
-  }
-  for (const base of candidates) {
-    if (!base) continue;
-    try {
-      const r = await fetch(base, {
-        method: 'POST',
-        redirect: 'follow',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      if (r.ok) return true;
-    } catch (e) {}
-  }
+  if (!sheetUrl) return false;
+  try {
+    const r = await fetch(sheetUrl, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    return !!r.ok;
+  } catch (e) {}
   return false;
 }
 
@@ -173,29 +177,17 @@ function saveJSON(filePath, data, syncKey = null) {
 
 async function fetchTextWithFallback(querySuffix) {
   const sheetUrl = getConfig().google_sheet_url;
-  const candidates = [sheetUrl];
-  if (DEFAULT_GOOGLE_SHEET_URL && sheetUrl !== DEFAULT_GOOGLE_SHEET_URL) {
-    candidates.push(DEFAULT_GOOGLE_SHEET_URL);
-  }
-
-  let lastResInfo = { status: 0, text: '', url: sheetUrl || '' };
-  for (const base of candidates) {
-    if (!base) continue;
-    const res = await fetch(`${base}${querySuffix}`, {
-      redirect: 'follow',
-      headers: {
-        'Accept': 'application/json, text/plain, */*',
-        'User-Agent': 'ApexAcademy/1.0'
-      },
-      signal: AbortSignal.timeout(15000)
-    });
-    const text = await res.text();
-    lastResInfo = { status: res.status, text, url: base };
-    if (res.ok && text.trim().startsWith('{')) {
-      return lastResInfo;
-    }
-  }
-  return lastResInfo;
+  if (!sheetUrl) return { status: 0, text: '', url: '' };
+  const res = await fetch(`${sheetUrl}${querySuffix}`, {
+    redirect: 'follow',
+    headers: {
+      'Accept': 'application/json, text/plain, */*',
+      'User-Agent': 'AcademyBot/1.0'
+    },
+    signal: AbortSignal.timeout(15000)
+  });
+  const text = await res.text();
+  return { status: res.status, text, url: sheetUrl };
 }
 
 async function syncAllFromSheets(force = false) {
