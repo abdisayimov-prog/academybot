@@ -3090,7 +3090,87 @@
     }
 
     // Smart AI Chat (n8n Webhook: apex-chat bilan to'g'ridan-to'g'ri integratsiya)
-    let chatUserPendingCourse = 'IELTS Intensive';
+    let chatUserPendingCourse = '';
+    let pendingChatStudent = null;
+
+    function detectRealCourseInChat(text) {
+      const lower = String(text || '').trim().toLowerCase();
+      if (!lower || !Array.isArray(allCoursesData) || allCoursesData.length === 0) return '';
+      const exact = allCoursesData.find(c => {
+        const cn = String(c?.name || '').trim().toLowerCase();
+        return cn && lower.includes(cn);
+      });
+      if (exact) return exact.name;
+      const wordMatch = allCoursesData.find(c => {
+        const cn = String(c?.name || '').trim().toLowerCase();
+        return cn && cn.split(/\s+/).some(w => w.length >= 3 && lower.includes(w));
+      });
+      return wordMatch ? wordMatch.name : '';
+    }
+
+    function extractChatStudentName(text, phoneRaw) {
+      const cleaned = String(text || '')
+        .replace(phoneRaw, '')
+        .replace(/\b(ismim|mening|telefon|raqamim|nomerim|nomer|tel|va)\b/gi, ' ')
+        .replace(/[,:;.!?\d+()-]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (cleaned.length >= 2) return cleaned;
+      if (tg?.initDataUnsafe?.user) {
+        const u = tg.initDataUnsafe.user;
+        return [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username || "O'quvchi";
+      }
+      return "O'quvchi";
+    }
+
+    async function completeChatEnrollment(courseName, studentName, cleanPhone) {
+      const payload = {
+        action: 'ai_chat_enrollment',
+        course: courseName,
+        name: studentName,
+        phone: cleanPhone,
+        chatId: tg?.initDataUnsafe?.user?.id || null,
+        source: 'webapp-ai',
+        preferredTime: 'Kechki (18:30 - 20:30)',
+        date: new Date().toISOString()
+      };
+
+      let assignedGroup = null;
+      try {
+        const enrollRes = await fetch('/api/enroll', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const enrollData = await enrollRes.json();
+        assignedGroup = enrollData.assignedGroup || null;
+      } catch (err) {}
+
+      pendingChatStudent = null;
+      chatUserPendingCourse = '';
+
+      if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+
+      const successReply = `
+🎉 <b>Ajoyib! Sizni ro'yxatga muvaffaqiyatli qo'shdim!</b> 🎓<br><br>
+👤 <b>Ism:</b> ${studentName}<br>
+📞 <b>Telefon:</b> ${cleanPhone}<br>
+📚 <b>Tanlangan kurs:</b> ${courseName}<br>
+${assignedGroup ? `👥 <b>Guruh:</b> ${assignedGroup}<br>` : ''}📅 <b>Holat:</b> Arizangiz tasdiqlandi ✅<br><br>
+Ma'lumotlaringiz markazimiz jadvaliga kiritildi. Tez orada administratorimiz bog'lanadi!
+      `;
+      appendChatMessage('ai', successReply);
+    }
+
+    async function selectPendingChatCourse(courseName) {
+      appendChatMessage('user', courseName);
+      if (pendingChatStudent) {
+        await completeChatEnrollment(courseName, pendingChatStudent.name, pendingChatStudent.phone);
+      } else {
+        chatUserPendingCourse = courseName;
+        appendChatMessage('ai', `📚 <b>${courseName}</b> tanlandi! Ro'yxatdan o'tish uchun ismingiz va telefon raqamingizni yozib yuboring.`);
+      }
+    }
 
     async function askAI(userQuestion) {
       const userId = tg?.initDataUnsafe?.user?.id ? String(tg.initDataUnsafe.user.id) : 'guest';
@@ -3130,18 +3210,16 @@
       if (tg?.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
 
       const phoneMatch = text.match(/(?:\+?998[\s-]?)?(?:90|91|93|94|95|97|98|99|88|33|77)[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}|\b\d{9}\b/);
-      const lower = text.toLowerCase();
-      const dynamicCourseMatch = Array.isArray(allCoursesData)
-        ? allCoursesData.find(c => {
-            const cn = String(c?.name || '').trim().toLowerCase();
-            return cn && (lower.includes(cn) || cn.split(/\s+/).some(w => w.length >= 3 && lower.includes(w)));
-          })
-        : null;
-      if (dynamicCourseMatch) chatUserPendingCourse = dynamicCourseMatch.name;
-      else if (lower.includes('ielts') || lower.includes('ingliz')) chatUserPendingCourse = 'IELTS Intensive';
-      else if (lower.includes('frontend') || lower.includes('react') || lower.includes('it') || lower.includes('dastur')) chatUserPendingCourse = 'Frontend Dasturlash';
-      else if (lower.includes('python') || lower.includes('django')) chatUserPendingCourse = 'Python & Django';
-      else if (lower.includes('matem') || lower.includes('hisob')) chatUserPendingCourse = 'Matematika & Mantiq';
+      const matchedCourse = detectRealCourseInChat(text);
+      if (matchedCourse) chatUserPendingCourse = matchedCourse;
+
+      // Agar avval ism/raqam tashlagan va endi kurs nomini yozayotgan bo'lsa
+      if (pendingChatStudent && !phoneMatch) {
+        if (matchedCourse) {
+          await completeChatEnrollment(matchedCourse, pendingChatStudent.name, pendingChatStudent.phone);
+          return;
+        }
+      }
 
       if (phoneMatch) {
         let cleanPhone = phoneMatch[0].replace(/[^\d+]/g, '');
@@ -3149,45 +3227,23 @@
           cleanPhone = cleanPhone.length === 9 ? '+998' + cleanPhone : '+' + cleanPhone;
         }
 
-        let studentName = 'O\'quvchi';
-        if (tg?.initDataUnsafe?.user) {
-          const u = tg.initDataUnsafe.user;
-          studentName = [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username || 'Telegram O\'quvchi';
+        const studentName = extractChatStudentName(text, phoneMatch[0]);
+
+        // Agar foydalanuvchi hech qanday kurs/guruh tanlamagan bo'lsa -> soxta guruhga qo'shmaymiz, so'raymiz!
+        if (!chatUserPendingCourse) {
+          pendingChatStudent = { name: studentName, phone: cleanPhone };
+          const courseBtns = (allCoursesData || []).map(c => {
+            const safeName = String(c.name || '').replace(/'/g, "\\'");
+            return `<button type="button" onclick="selectPendingChatCourse('${safeName}')" class="px-2.5 py-1.5 rounded-lg bg-indigo-600/80 hover:bg-indigo-600 text-white text-[11px] font-bold active:scale-95">📚 ${c.name}</button>`;
+          }).join('');
+          const askHtml = courseBtns
+            ? `❗ <b>Guruh (kurs) tanlamadingiz!</b><br><br>👤 <b>Ism:</b> ${studentName}<br>📞 <b>Telefon:</b> ${cleanPhone}<br><br>Qaysi guruhga qo'shib qo'yay? Quyidagilardan birini tanlang yoki kurs nomini yozing:<div class="flex flex-wrap gap-1.5 mt-2.5">${courseBtns}</div>`
+            : `❗ <b>Guruh (kurs) tanlamadingiz!</b><br><br>👤 <b>Ism:</b> ${studentName}<br>📞 <b>Telefon:</b> ${cleanPhone}<br><br>Qaysi guruhga (kursga) qo'shib qo'yay? Kurs nomini yozib yuboring.`;
+          appendChatMessage('ai', askHtml);
+          return;
         }
 
-        const payload = {
-          action: 'ai_chat_enrollment',
-          course: chatUserPendingCourse,
-          name: studentName,
-          phone: cleanPhone,
-          chatId: tg?.initDataUnsafe?.user?.id || null,
-          source: 'webapp-ai',
-          preferredTime: 'Kechki (18:30 - 20:30)',
-          date: new Date().toISOString()
-        };
-
-        let assignedGroup = null;
-        try {
-          const enrollRes = await fetch('/api/enroll', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-          });
-          const enrollData = await enrollRes.json();
-          assignedGroup = enrollData.assignedGroup || null;
-        } catch(err) {}
-
-        if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
-
-        const successReply = `
-🎉 <b>Ajoyib! Sizni ro'yxatga muvaffaqiyatli qo'shdim!</b> 🎓<br><br>
-👤 <b>Ism:</b> ${studentName}<br>
-📞 <b>Telefon:</b> ${cleanPhone}<br>
-📚 <b>Tanlangan kurs:</b> ${chatUserPendingCourse}<br>
-📅 <b>Holat:</b> Arizangiz tasdiqlandi ✅<br><br>
-Ma'lumotlaringiz markazimiz jadvaliga (Google Sheets) kiritildi. Tez orada administratorimiz qo'ng'iroq qilib, dars vaqtini ma'lum qiladi!
-        `;
-        appendChatMessage('ai', successReply);
+        await completeChatEnrollment(chatUserPendingCourse, studentName, cleanPhone);
         return;
       }
 
@@ -3258,6 +3314,8 @@ Ma'lumotlaringiz markazimiz jadvaliga (Google Sheets) kiritildi. Tez orada admin
     }
 
     function clearChat() {
+      chatUserPendingCourse = '';
+      pendingChatStudent = null;
       const container = document.getElementById('chatMessages');
       container.innerHTML = `
         <div class="flex items-start gap-2 max-w-[88%]">

@@ -1649,6 +1649,19 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
         const data = JSON.parse(body);
         const cfgNow = getConfig();
         const fromN8n = data.source === 'n8n' || data.skipN8nWebhook === true;
+        const rawCourse = String(data.course || '').trim();
+        const rawCourseLower = rawCourse.toLowerCase();
+        if (!rawCourse || rawCourseLower === 'umumiy' || rawCourseLower === 'umumiy kurs' || rawCourseLower === 'kurs' || rawCourseLower === 'kurs tanlanmagan') {
+          const availableCourses = (loadJSON(COURSES_PATH) || []).map(c => c.name).filter(Boolean);
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({
+            success: false,
+            needsCourse: true,
+            courses: availableCourses,
+            message: "Guruh (kurs) tanlamadingiz! Qaysi guruhga qo'shib qo'yay?"
+          }));
+          return;
+        }
         console.log('📌 Yangi ariza keldi:', data);
 
         let leads = loadJSON(LEADS_PATH);

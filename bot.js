@@ -15,6 +15,7 @@ const TEACHERS_PATH = path.join(__dirname, 'teachers.json');
 const RECEIPTS_PATH = path.join(__dirname, 'receipts.json');
 const USERS_PATH = path.join(__dirname, 'users.json');
 const COURSES_PATH = path.join(__dirname, 'courses.json');
+const GROUPS_PATH = path.join(__dirname, 'groups.json');
 const N8N_CHAT_WEBHOOK = 'https://abdisayimov.app.n8n.cloud/webhook/apex-chat';
 
 const { cleanPhone, loadJSON, saveJSON } = storage;
@@ -25,9 +26,12 @@ const authorizedUsers = new Set();
 const pendingActions = new Map();
 // Suhbat davomida tilga olingan oxirgi kurs nomi (chatId -> courseName)
 const lastCourseByChat = new Map();
+// Kurs tanlamasdan ism/telefon berganlar (chatId -> { name, phone, courses })
+const pendingCourseSelection = new Map();
 
 function detectCourseFromText(text) {
   const lower = String(text || '').toLowerCase();
+  if (!lower) return null;
   const courses = loadJSON(COURSES_PATH, []);
   if (Array.isArray(courses)) {
     const exact = courses.find(c => {
@@ -36,25 +40,19 @@ function detectCourseFromText(text) {
     });
     if (exact) return exact.name;
   }
-  if (lower.includes('ielts') || lower.includes('ingliz')) return 'IELTS Intensive';
-  if (lower.includes('matem') || lower.includes('hisob')) return 'Matematika';
-  if (lower.includes('frontend') || lower.includes('react') || lower.includes('dastur') || /\bit\b/.test(lower)) return 'IT & Dasturlash';
+  const groups = loadJSON(GROUPS_PATH, []);
+  if (Array.isArray(groups)) {
+    const grp = groups.find(g => {
+      const gn = String(g?.name || '').trim().toLowerCase();
+      const gc = String(g?.course || '').trim().toLowerCase();
+      return (gc && lower.includes(gc)) || (gn && lower.includes(gn));
+    });
+    if (grp) return grp.course || grp.name;
+  }
   return null;
 }
 
-async function autoEnrollFromBotChat(chatId, text, aiReply, authorizedUser) {
-  const detectedFromUser = detectCourseFromText(text);
-  const detectedFromReply = detectCourseFromText(aiReply);
-  if (detectedFromUser) lastCourseByChat.set(Number(chatId), detectedFromUser);
-
-  const isConfirmed = /(ro['’`]?yxatga.*(olindi|qo['’`]?sh)|ro['’`]?yxatdan\s*o['’`]?t|arizangiz\s*qabul|qabul\s*qilindi|guruhga.*qo['’`]?sh|administrator.*bog['’`]?lan)/i.test(String(aiReply || ''));
-  if (!isConfirmed) return;
-
-  const phoneMatch = String(text || '').match(/(?:\+?998[\s-]?)?(?:90|91|93|94|95|97|98|99|88|33|77)[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}|\b\d{9}\b/);
-  const phone = phoneMatch ? phoneMatch[0].replace(/[^\d+]/g, '') : (authorizedUser.rawPhone || authorizedUser.phone || '');
-  if (!phone) return;
-
-  const course = detectedFromReply || detectedFromUser || lastCourseByChat.get(Number(chatId)) || 'Umumiy kurs';
+async function enrollBotStudentIntoCourse(chatId, name, phone, course) {
   const localPort = process.env.PORT || 3000;
   const targets = [`http://127.0.0.1:${localPort}/api/enroll`];
   if (config.web_app_url) targets.push(`${config.web_app_url.replace(/\/$/, '')}/api/enroll`);
@@ -65,7 +63,7 @@ async function autoEnrollFromBotChat(chatId, text, aiReply, authorizedUser) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: authorizedUser.name || "O'quvchi",
+          name: name || "O'quvchi",
           phone,
           course,
           chatId,
@@ -73,9 +71,55 @@ async function autoEnrollFromBotChat(chatId, text, aiReply, authorizedUser) {
           skipSheetSync: true
         })
       });
-      if (r.ok) break;
+      if (r.ok) {
+        const j = await r.json().catch(() => ({}));
+        lastCourseByChat.delete(Number(chatId));
+        pendingCourseSelection.delete(Number(chatId));
+        return j;
+      }
     } catch (e) {}
   }
+  return null;
+}
+
+async function askBotUserToChooseCourse(chatId, name, phone) {
+  const courses = (loadJSON(COURSES_PATH, []) || []).map(c => c?.name).filter(Boolean);
+  pendingCourseSelection.set(Number(chatId), { name, phone, courses });
+
+  if (courses.length === 0) {
+    await sendMessage(chatId, "Siz hali kurs yoki guruh tanlamadingiz. Qaysi guruhga (kursga) qo'shib qo'yay? Iltimos, kurs nomini yozing:");
+    return;
+  }
+
+  const inline_keyboard = courses.slice(0, 8).map((cName, idx) => ([
+    { text: `📚 ${cName}`, callback_data: `pick_course_${idx}` }
+  ]));
+  await sendMessage(
+    chatId,
+    "Guruh tanlamadingiz! Qaysi guruhga (kursga) qo'shib qo'yay? 👇\n\nQuyidagilardan birini tanlang yoki nomini yozing:",
+    { inline_keyboard }
+  );
+}
+
+async function autoEnrollFromBotChat(chatId, text, aiReply, authorizedUser) {
+  const detectedFromUser = detectCourseFromText(text);
+  const detectedFromReply = detectCourseFromText(aiReply);
+  if (detectedFromUser) lastCourseByChat.set(Number(chatId), detectedFromUser);
+
+  const phoneMatch = String(text || '').match(/(?:\+?998[\s-]?)?(?:90|91|93|94|95|97|98|99|88|33|77)[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}|\b\d{9}\b/);
+  const isConfirmed = /(ro['’`]?yxatga.*(olindi|qo['’`]?sh)|ro['’`]?yxatdan\s*o['’`]?t|arizangiz\s*qabul|qabul\s*qilindi|guruhga.*qo['’`]?sh|administrator.*bog['’`]?lan)/i.test(String(aiReply || ''));
+  if (!isConfirmed && !phoneMatch) return;
+
+  const phone = phoneMatch ? phoneMatch[0].replace(/[^\d+]/g, '') : (authorizedUser.rawPhone || authorizedUser.phone || '');
+  if (!phone) return;
+
+  const course = detectedFromUser || lastCourseByChat.get(Number(chatId)) || detectedFromReply;
+  if (!course) {
+    await askBotUserToChooseCourse(chatId, authorizedUser.name || "O'quvchi", phone);
+    return;
+  }
+
+  await enrollBotStudentIntoCourse(chatId, authorizedUser.name || "O'quvchi", phone, course);
 }
 
 /**
@@ -296,6 +340,27 @@ async function handleUpdate(update) {
     const data = cq.data || '';
     const adminUser = cq.from.first_name || 'Admin';
     const message = cq.message;
+
+    // 0) Agar foydalanuvchi guruh/kurs tanlash tugmasini bosgan bo'lsa
+    if (data.startsWith('pick_course_')) {
+      const idx = parseInt(data.replace('pick_course_', ''), 10);
+      const pending = pendingCourseSelection.get(Number(message.chat.id));
+      const courses = pending?.courses || (loadJSON(COURSES_PATH, []) || []).map(c => c?.name).filter(Boolean);
+      const chosenCourse = courses[idx];
+      if (!pending || !chosenCourse) {
+        await answerCallbackQuery(cq.id, 'Kurs tanlash muddati tugagan, iltimos kurs nomini yozing.', true);
+        return;
+      }
+      const resEnroll = await enrollBotStudentIntoCourse(message.chat.id, pending.name, pending.phone, chosenCourse);
+      await answerCallbackQuery(cq.id, `✅ ${chosenCourse} guruhiga qo'shildingiz!`, false);
+      const groupName = resEnroll?.assignedGroup || chosenCourse;
+      await editMessageText(
+        message.chat.id,
+        message.message_id,
+        `✅ <b>Muvaffaqiyatli ro'yxatdan o'tdingiz!</b>\n\n📚 <b>Kurs:</b> ${chosenCourse}\n👥 <b>Guruh:</b> ${groupName}\n📞 <b>Telefon:</b> ${pending.phone}`
+      );
+      return;
+    }
 
     // A) To'lov chekini TASDIQLASH
     if (data.startsWith('approve_receipt_')) {
@@ -649,6 +714,19 @@ ${actionIntro}
   const authorizedUser = getAuthorizedUser(chatId);
   if (authorizedUser) {
     if (!text) return;
+
+    // Agar avval ism/telefon tashlab, endi kurs nomini yozayotgan bo'lsa
+    if (pendingCourseSelection.has(Number(chatId))) {
+      const pending = pendingCourseSelection.get(Number(chatId));
+      const picked = detectCourseFromText(text);
+      if (picked) {
+        const resEnroll = await enrollBotStudentIntoCourse(chatId, pending.name, pending.phone, picked);
+        const groupName = resEnroll?.assignedGroup || picked;
+        await sendMessage(chatId, `✅ <b>Ajoyib! Siz ro'yxatga qo'shildingiz!</b>\n\n📚 <b>Kurs:</b> ${picked}\n👥 <b>Guruh:</b> ${groupName}\n📞 <b>Telefon:</b> ${pending.phone}`);
+        return;
+      }
+    }
+
     try {
       await telegramRequest('sendChatAction', { chat_id: chatId, action: 'typing' }).catch(() => {});
       const aiReply = await forwardToN8n(text, chatId, authorizedUser);
