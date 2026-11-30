@@ -736,31 +736,32 @@ const server = http.createServer(async (req, res) => {
           return;
         }
 
-        // 2) Ustoz PIN tekshiruvi (telefon/chatId bilan topilgan ustoz yoki noyob shaxsiy PIN bo'yicha)
-        let matchedTeacher = null;
-        if (found && !isAdmin) {
+        // 2) Ustoz yoki qo'shimcha Admin PIN tekshiruvi
+        let matchedUser = null;
+        if (found) {
           const okOwn = found.pinHash
             ? storage.verifyPinHash(pin, found.pinHash)
             : (found.pinCode && pin === String(found.pinCode));
-          const okShared = storage.verifyPinHash(pin, cfg.teacher_default_pin_hash, cfg.teacher_pin_env);
-          if (okOwn || okShared) matchedTeacher = found;
+          const okShared = !isAdmin && storage.verifyPinHash(pin, cfg.teacher_default_pin_hash, cfg.teacher_pin_env);
+          if (okOwn || okShared) matchedUser = found;
         } else {
-          matchedTeacher = teachers.find(t =>
-            !(t.role || '').toLowerCase().includes('admin') &&
-            ((t.pinHash && storage.verifyPinHash(pin, t.pinHash)) || (t.pinCode && pin === String(t.pinCode)))
+          matchedUser = teachers.find(t =>
+            (t.pinHash && storage.verifyPinHash(pin, t.pinHash)) || (t.pinCode && pin === String(t.pinCode))
           ) || null;
         }
 
-        if (matchedTeacher) {
+        if (matchedUser) {
           pinAttempts.delete(ip);
+          const matchedIsAdmin = (matchedUser.role || '').toLowerCase().includes('admin') || storage.isAdminPhone(matchedUser.phone);
+          const panelRole = matchedIsAdmin ? 'admin' : 'teacher';
           const token = storage.signPanelToken({
-            role: 'teacher',
-            phone: matchedTeacher.phone || '',
-            name: matchedTeacher.name || 'Ustoz',
-            assignedCourse: matchedTeacher.assignedCourse || 'IELTS Intensive'
+            role: panelRole,
+            phone: matchedUser.phone || '',
+            name: matchedUser.name || (matchedIsAdmin ? 'Administrator' : 'Ustoz'),
+            assignedCourse: matchedIsAdmin ? 'Barcha kurslar' : (matchedUser.assignedCourse || 'IELTS Intensive')
           });
           res.writeHead(200, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ success: true, token, isAdmin: false, role: 'teacher', teacher: sanitizeTeacherPublic(matchedTeacher) }));
+          res.end(JSON.stringify({ success: true, token, isAdmin: matchedIsAdmin, role: panelRole, teacher: sanitizeTeacherPublic(matchedUser) }));
           return;
         }
 
@@ -1195,9 +1196,9 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
     return;
   }
 
-  // 10.1 To'lov cheklari ro'yxati (Ustoz / Admin): GET /api/receipts
+  // 10.1 To'lov cheklari ro'yxati (Admin): GET /api/receipts
   if (req.method === 'GET' && pathname === '/api/receipts') {
-    const auth = requirePanelAuth(req, res, false);
+    const auth = requirePanelAuth(req, res, true);
     if (!auth) return;
     const receipts = loadJSON(path.join(__dirname, 'receipts.json'), []);
     res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -1205,9 +1206,9 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
     return;
   }
 
-  // 10.2 To'lov chekini Mini App orqali tasdiqlash / rad etish: POST /api/receipts/decision
+  // 10.2 To'lov chekini Mini App orqali tasdiqlash / rad etish (Admin): POST /api/receipts/decision
   if (req.method === 'POST' && pathname === '/api/receipts/decision') {
-    const auth = requirePanelAuth(req, res, false);
+    const auth = requirePanelAuth(req, res, true);
     if (!auth) return;
     let body = '';
     req.on('data', chunk => body += chunk.toString());
@@ -1373,14 +1374,14 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
       description: mockConfig.description || "Har shanba xalqaro standartda 4 ta bo'lim (L, R, W, S) bo'yicha imtihon va tezkor baholash.",
       shift1: { name: shift1Name, total: shift1Slots, booked: shift1Count, remaining: Math.max(0, shift1Slots - shift1Count) },
       shift2: { name: shift2Name, total: shift2Slots, booked: shift2Count, remaining: Math.max(0, shift2Slots - shift2Count) },
-      registrations: panelAuth ? [...mockRegistrations].reverse() : []
+      registrations: panelAuth?.role === 'admin' ? [...mockRegistrations].reverse() : []
     }));
     return;
   }
 
-  // 12.0 Mock Test ro'yxatini tozalash (yangi hafta uchun): POST /api/mock/reset
+  // 12.0 Mock Test ro'yxatini tozalash (Admin): POST /api/mock/reset
   if (req.method === 'POST' && pathname === '/api/mock/reset') {
-    const auth = requirePanelAuth(req, res, false);
+    const auth = requirePanelAuth(req, res, true);
     if (!auth) return;
     saveJSON(MOCK_PATH, [], 'mock_tests');
     res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -1388,9 +1389,9 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
     return;
   }
 
-  // 12.1 Mock Test E'lon Berish & Ochish (Oyna orqali): POST /api/mock/publish
+  // 12.1 Mock Test E'lon Berish & Ochish (Admin): POST /api/mock/publish
   if (req.method === 'POST' && pathname === '/api/mock/publish') {
-    const auth = requirePanelAuth(req, res, false);
+    const auth = requirePanelAuth(req, res, true);
     if (!auth) return;
     let body = '';
     req.on('data', chunk => body += chunk.toString());
@@ -1461,9 +1462,9 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
     return;
   }
 
-  // 12.2 Mock Test Holatini boshqarish (Ochish / Yopish): POST /api/mock/toggle
+  // 12.2 Mock Test Holatini boshqarish (Admin): POST /api/mock/toggle
   if (req.method === 'POST' && pathname === '/api/mock/toggle') {
-    const auth = requirePanelAuth(req, res, false);
+    const auth = requirePanelAuth(req, res, true);
     if (!auth) return;
     let body = '';
     req.on('data', chunk => body += chunk.toString());
@@ -1498,9 +1499,9 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
     return;
   }
 
-  // 12.3 Yangi kurs qo'shish (Mini App + Google Sheets 'Kurslar'): POST /api/courses/add
+  // 12.3 Yangi kurs qo'shish (Admin): POST /api/courses/add
   if (req.method === 'POST' && pathname === '/api/courses/add') {
-    const auth = requirePanelAuth(req, res, false);
+    const auth = requirePanelAuth(req, res, true);
     if (!auth) return;
     let body = '';
     req.on('data', chunk => body += chunk.toString());
@@ -1526,9 +1527,9 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
     return;
   }
 
-  // 12.4 Kursni o'chirish: POST /api/courses/delete
+  // 12.4 Kursni o'chirish (Admin): POST /api/courses/delete
   if (req.method === 'POST' && pathname === '/api/courses/delete') {
-    const auth = requirePanelAuth(req, res, false);
+    const auth = requirePanelAuth(req, res, true);
     if (!auth) return;
     let body = '';
     req.on('data', chunk => body += chunk.toString());
@@ -1552,9 +1553,9 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
     return;
   }
 
-  // 13. Auto-SMM: AI Marketing Posti Generator (Masterplan 8-band): POST /api/smm/generate
+  // 13. Auto-SMM: AI Marketing Posti Generator (Admin): POST /api/smm/generate
   if (req.method === 'POST' && pathname === '/api/smm/generate') {
-    const auth = requirePanelAuth(req, res, false);
+    const auth = requirePanelAuth(req, res, true);
     if (!auth) return;
     let body = '';
     req.on('data', chunk => body += chunk.toString());
@@ -1590,9 +1591,9 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
     return;
   }
 
-  // 14. Kanalga Post Chiqarish (Masterplan 8-band): POST /api/smm/post
+  // 14. Kanalga Post Chiqarish (Admin): POST /api/smm/post
   if (req.method === 'POST' && pathname === '/api/smm/post') {
-    const auth = requirePanelAuth(req, res, false);
+    const auth = requirePanelAuth(req, res, true);
     if (!auth) return;
     let body = '';
     req.on('data', chunk => body += chunk.toString());
@@ -1872,9 +1873,9 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
     return;
   }
 
-  // 15.3 Barcha o'quvchilar va oylik to'lov holatlari (Ustoz / Admin): GET /api/admin/students-payments
+  // 15.3 Barcha o'quvchilar va oylik to'lov holatlari (Admin Panel): GET /api/admin/students-payments
   if (req.method === 'GET' && pathname === '/api/admin/students-payments') {
-    const auth = requirePanelAuth(req, res, false);
+    const auth = requirePanelAuth(req, res, true);
     if (!auth) return;
     const overview = getStudentsPaymentOverview();
     res.writeHead(200, { 'Content-Type': 'application/json' });

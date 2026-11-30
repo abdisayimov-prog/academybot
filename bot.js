@@ -677,8 +677,28 @@ ${actionIntro}
     return;
   }
 
-  // 3. /setadmin buyrug'i
+  // 3. /setadmin buyrug'i (Faqat ruxsat etilgan Admin raqami yoki amaldagi Admin uchun)
   if (text === '/setadmin') {
+    const users = loadJSON(USERS_PATH, {});
+    const teachers = loadTeachers();
+    let callerPhone = '';
+    for (const p in users) {
+      if (Number(users[p].chatId) === Number(chatId)) {
+        callerPhone = p;
+        break;
+      }
+    }
+    const callerTeacher = callerPhone ? teachers.find(t => cleanPhone(t.phone) === cleanPhone(callerPhone)) : null;
+    const isAllowedAdmin =
+      !config.admin_chat_id ||
+      Number(config.admin_chat_id) === Number(chatId) ||
+      (callerPhone && storage.isAdminPhone(callerPhone)) ||
+      (callerTeacher && String(callerTeacher.role || '').toLowerCase().includes('admin'));
+
+    if (!isAllowedAdmin) {
+      await sendMessage(chatId, '⛔ Sizda Bosh Administrator huquqi yo\'q. Avval Admin raqamingiz bilan kontakt ulashing.');
+      return;
+    }
     config.admin_chat_id = chatId;
     saveConfig();
     await sendMessage(chatId, `✅ <b>Siz bosh administrator sifatida muvaffaqiyatli biriktirildingiz!</b>\nChat ID: <code>${chatId}</code>\n\nEndi barcha to'lov cheklari va muhim hisobotlar aynan shu profilingizga yuboriladi.`);

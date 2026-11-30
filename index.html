@@ -419,7 +419,7 @@
         </div>
 
         <!-- Dashboard Sub-Tabs (Har bir asosiy bo'lim alohida tugma va oyna) -->
-        <div class="grid grid-cols-3 gap-1.5 p-1.5 bg-slate-900 rounded-2xl border border-white/5 text-center text-[10px]">
+        <div id="teacherSubTabsGrid" class="grid grid-cols-3 gap-1.5 p-1.5 bg-slate-900 rounded-2xl border border-white/5 text-center text-[10px]">
           <button id="btnSubTabLeads" onclick="switchTeacherSubTab('leads')" class="py-2 rounded-xl font-bold bg-indigo-600 text-white shadow-sm">
             <i class="fa-solid fa-users block mb-0.5 text-xs"></i> Lidlar (<span id="leadsCountBadge">0</span>)
           </button>
@@ -661,8 +661,12 @@
                 <input type="tel" id="newTeacherPhone" required placeholder="+998 90 123 45 67" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
                 <input type="text" id="newTeacherGroup" required placeholder="Guruh (masalan: IELTS 18:30)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
               </div>
-              <div>
-                <input type="text" id="newTeacherPin" minlength="4" maxlength="12" placeholder="Ustoz himoya kodi (4-8 raqam, bo'sh qoldirsa avto yaratiladi)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-mono placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+              <div class="grid grid-cols-2 gap-2">
+                <select id="newTeacherRole" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
+                  <option value="Ustoz">👨‍🏫 Ustoz (Guruh va Davomat)</option>
+                  <option value="Administrator">👑 Administrator (To'liq Admin)</option>
+                </select>
+                <input type="text" id="newTeacherPin" minlength="4" maxlength="12" placeholder="Himoya kodi (bo'sh = avto)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-mono placeholder-slate-500 focus:outline-none focus:border-indigo-500">
               </div>
               <button type="submit" class="w-full py-2.5 rounded-xl gradient-brand text-white font-bold text-xs shadow-md active:scale-95 flex items-center justify-center gap-1.5">
                 <i class="fa-solid fa-plus"></i> O'qituvchini Saqlash
@@ -1809,19 +1813,42 @@
       if (lockView) lockView.classList.add('hidden');
       if (dash) dash.classList.remove('hidden');
 
-      const btnTeachers = document.getElementById('btnSubTabTeachers');
-      const btnSettings = document.getElementById('btnSubTabSettings');
-      const btnDirector = document.getElementById('btnSubTabDirector');
-      [btnTeachers, btnSettings, btnDirector].forEach(b => {
+      const grid = document.getElementById('teacherSubTabsGrid');
+      if (grid) {
+        grid.className = currentIsAdmin
+          ? 'grid grid-cols-3 gap-1.5 p-1.5 bg-slate-900 rounded-2xl border border-white/5 text-center text-[10px]'
+          : 'grid grid-cols-2 gap-1.5 p-1.5 bg-slate-900 rounded-2xl border border-white/5 text-center text-[10px]';
+      }
+
+      const roleBadge = document.getElementById('roleBadge');
+      const cabTitle = document.getElementById('cabinetTabTitle');
+      if (currentIsAdmin) {
+        if (roleBadge) roleBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400 mr-1 animate-ping"></span> Admin Paneli';
+        if (cabTitle) cabTitle.textContent = 'Admin Paneli';
+      } else {
+        if (roleBadge) roleBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-indigo-400 mr-1 animate-ping"></span> Ustoz Paneli';
+        if (cabTitle) cabTitle.textContent = 'Ustoz Paneli';
+      }
+
+      const adminOnlyTabIds = [
+        'btnSubTabCourses', 'btnSubTabMock', 'btnSubTabPayments',
+        'btnSubTabSMM', 'btnSubTabDirector', 'btnSubTabTeachers', 'btnSubTabSettings'
+      ];
+      adminOnlyTabIds.forEach(id => {
+        const b = document.getElementById(id);
         if (!b) return;
         if (currentIsAdmin) b.classList.remove('hidden');
         else b.classList.add('hidden');
       });
 
+      if (!currentIsAdmin) {
+        switchTeacherSubTab('attend');
+      } else {
+        fetchMockSlots();
+        fetchTeachersList();
+      }
       fetchTeacherLeads();
       fetchTeacherGroups();
-      fetchMockSlots();
-      if (currentIsAdmin) fetchTeachersList();
     }
 
     async function handlePanelPinSubmit(e) {
@@ -2459,17 +2486,18 @@
       const name = document.getElementById('newTeacherName').value.trim();
       const phone = document.getElementById('newTeacherPhone').value.trim();
       const group = document.getElementById('newTeacherGroup').value.trim();
+      const role = document.getElementById('newTeacherRole')?.value || 'Ustoz';
       const pin = document.getElementById('newTeacherPin')?.value?.trim() || '';
 
       try {
         const res = await fetch('/api/teachers/add', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, phone, group, role: 'Ustoz', ...(pin ? { pin } : {}) })
+          body: JSON.stringify({ name, phone, group, role, ...(pin ? { pin } : {}) })
         });
         const data = await res.json();
         if (data.success) {
-          alert(`✅ Ustoz ${name} qo'shildi!\n\n🔑 Ustoz kirish kodi: ${data.teacher?.pinCode || pin}\nEndi u botga /start bosib bu kod bilan Ustoz Paneliga kirishi mumkin.`);
+          alert(`✅ ${role} ${name} qo'shildi!\n\n🔑 Kirish kodi: ${data.teacher?.pinCode || pin}\nEndi u botga /start bosib bu kod bilan panelga kirishi mumkin.`);
           document.getElementById('addTeacherForm').reset();
           fetchTeachersList();
         } else {
