@@ -220,7 +220,20 @@ function doPost(e) {
 
   // 1. State kalitini doimiy saqlash (groups, teachers, users, leads, receipts, attendance, mock_config, mock_tests, settings)
   if (action === "sync_state" && data.key) {
-    writeAppStateKey(ss, data.key, data.value);
+    var valToSave = data.value;
+    if (data.key === "settings" && valToSave && typeof valToSave === "object" && !Array.isArray(valToSave)) {
+      var prevState = readAppState(ss);
+      var prevSettings = (prevState && prevState.settings && typeof prevState.settings === "object") ? prevState.settings : {};
+      var mergedSettings = {};
+      for (var pk in prevSettings) {
+        if (Object.prototype.hasOwnProperty.call(prevSettings, pk)) mergedSettings[pk] = prevSettings[pk];
+      }
+      for (var nk in valToSave) {
+        if (Object.prototype.hasOwnProperty.call(valToSave, nk)) mergedSettings[nk] = valToSave[nk];
+      }
+      valToSave = mergedSettings;
+    }
+    writeAppStateKey(ss, data.key, valToSave);
 
     // Agar ustozlar ro'yxati bo'lsa, O'qituvchilar varag'ini ham yangilab qo'yamiz
     if (data.key === "teachers" && Array.isArray(data.value)) {

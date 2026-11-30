@@ -23,6 +23,8 @@ const STATE_FILES = {
 
 let lastCoursesSyncAt = 0;
 let lastSyncStatus = { ok: null, error: null, at: null, coursesCount: 0 };
+let initialSyncDone = false;
+let activeSyncPromise = null;
 
 function normalizeCourseCategory(c) {
   const cat = String(c?.category || '').trim().toLowerCase();
@@ -90,8 +92,8 @@ function getConfig() {
     admin_name: pickEditable(fileCfg.admin_name, process.env.ADMIN_NAME, 'Administrator'),
     n8n_chat_webhook: pickEditable(fileCfg.n8n_chat_webhook, process.env.N8N_CHAT_WEBHOOK, isLegacyDemoBot ? 'https://abdisayimov.app.n8n.cloud/webhook/apex-chat' : '', true),
     n8n_lead_webhook: pickEditable(fileCfg.n8n_lead_webhook, process.env.N8N_LEAD_WEBHOOK, isLegacyDemoBot ? 'https://abdisayimov.app.n8n.cloud/webhook/apex-lead' : '', true),
-    gemini_api_key: pickEditable(fileCfg.gemini_api_key, process.env.GEMINI_API_KEY, '', true),
-    groq_api_key: pickEditable(fileCfg.groq_api_key, process.env.GROQ_API_KEY, '', true),
+    gemini_api_key: pickEditable(fileCfg.gemini_api_key, process.env.GEMINI_API_KEY, ''),
+    groq_api_key: pickEditable(fileCfg.groq_api_key, process.env.GROQ_API_KEY, ''),
     admin_pin_hash: (fileCfg.admin_pin_hash || '').trim(),
     admin_pin_env: (process.env.ADMIN_PIN || '').trim(),
     teacher_default_pin_hash: (fileCfg.teacher_default_pin_hash || '').trim(),
@@ -127,7 +129,11 @@ function saveConfig(updates = {}) {
   ];
   if (syncableKeys.some(k => updates[k] !== undefined)) {
     const statePayload = {};
-    syncableKeys.forEach(k => { statePayload[k] = merged[k] || ''; });
+    syncableKeys.forEach(k => {
+      if (merged[k] || updates[k] !== undefined) {
+        statePayload[k] = merged[k] || '';
+      }
+    });
     pushStateToSheets('settings', statePayload);
   }
   return merged;
@@ -281,6 +287,7 @@ async function fetchTextWithFallback(querySuffix) {
 }
 
 async function syncAllFromSheets(force = false) {
+  if (activeSyncPromise) return activeSyncPromise;
   const now = Date.now();
   if (!force && now - lastCoursesSyncAt < 15000) return false;
   lastCoursesSyncAt = now;
@@ -288,73 +295,91 @@ async function syncAllFromSheets(force = false) {
   const sheetUrl = getConfig().google_sheet_url;
   if (!sheetUrl) return false;
 
-  try {
-    const { status, text, url: usedUrl } = await fetchTextWithFallback('?action=sync_all');
-    if (!text.trim().startsWith('{')) {
-      lastSyncStatus = {
-        ok: false,
-        error: `Non-JSON (${status})`,
-        isDefault: usedUrl === DEFAULT_GOOGLE_SHEET_URL,
-        urlLen: usedUrl.length,
-        urlTail: usedUrl.slice(-24),
-        at: new Date().toISOString(),
-        coursesCount: 0
-      };
-      return false; // Eski Apps Script HTML qaytarsa tizimni to'xtatmaslik
-    }
-    const data = JSON.parse(text);
-    if (!data.success) {
-      lastSyncStatus = { ok: false, error: 'data.success is false', at: new Date().toISOString(), coursesCount: 0 };
-      return false;
-    }
-
-    // 1. Kurslar varag'idan kurslarni yangilash
-    if (Array.isArray(data.courses)) {
-      const normalized = normalizeCourseList(data.courses);
-      const coursesPath = path.join(__dirname, 'courses.json');
-      fs.writeFileSync(coursesPath, JSON.stringify(normalized, null, 2), 'utf8');
-    }
-
-    // 2. Barcha qolgan holatlarni tiklash
-    if (data.state && typeof data.state === 'object') {
-      for (const [key, filename] of Object.entries(STATE_FILES)) {
-        if (data.state[key] !== undefined) {
-          const targetPath = path.join(__dirname, filename);
-          fs.writeFileSync(targetPath, JSON.stringify(data.state[key], null, 2), 'utf8');
-        }
+  activeSyncPromise = (async () => {
+    try {
+      const { status, text, url: usedUrl } = await fetchTextWithFallback('?action=sync_all');
+      if (!text.trim().startsWith('{')) {
+        lastSyncStatus = {
+          ok: false,
+          error: `Non-JSON (${status})`,
+          isDefault: usedUrl === DEFAULT_GOOGLE_SHEET_URL,
+          urlLen: usedUrl.length,
+          urlTail: usedUrl.slice(-24),
+          at: new Date().toISOString(),
+          coursesCount: 0
+        };
+        return false; // Eski Apps Script HTML qaytarsa tizimni to'xtatmaslik
       }
-      if (data.state.settings && typeof data.state.settings === 'object') {
-        const cfg = getConfig();
-        let fileCfg = {};
-        if (fs.existsSync(CONFIG_PATH)) {
-          try { fileCfg = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8')); } catch (e) {}
-        }
-        let changed = false;
-        const syncableKeys = [
-          'channel_username', 'center_name', 'center_tagline', 'center_address', 'center_phone',
-          'center_logo', 'center_card_number', 'center_card_holder', 'admin_phone', 'admin_name',
-          'gemini_api_key', 'groq_api_key', 'admin_pin_hash', 'teacher_default_pin_hash', 'panel_secret'
-        ];
-        for (const k of syncableKeys) {
-          if (data.state.settings[k] && !fileCfg[k]) {
-            fileCfg[k] = data.state.settings[k];
-            changed = true;
+      const data = JSON.parse(text);
+      if (!data.success) {
+        lastSyncStatus = { ok: false, error: 'data.success is false', at: new Date().toISOString(), coursesCount: 0 };
+        return false;
+      }
+
+      // 1. Kurslar varag'idan kurslarni yangilash
+      if (Array.isArray(data.courses)) {
+        const normalized = normalizeCourseList(data.courses);
+        const coursesPath = path.join(__dirname, 'courses.json');
+        fs.writeFileSync(coursesPath, JSON.stringify(normalized, null, 2), 'utf8');
+      }
+
+      // 2. Barcha qolgan holatlarni tiklash
+      if (data.state && typeof data.state === 'object') {
+        for (const [key, filename] of Object.entries(STATE_FILES)) {
+          if (data.state[key] !== undefined) {
+            const targetPath = path.join(__dirname, filename);
+            fs.writeFileSync(targetPath, JSON.stringify(data.state[key], null, 2), 'utf8');
           }
         }
-        if (changed) {
-          fs.writeFileSync(CONFIG_PATH, JSON.stringify(fileCfg, null, 2), 'utf8');
+        if (data.state.settings && typeof data.state.settings === 'object') {
+          let fileCfg = {};
+          if (fs.existsSync(CONFIG_PATH)) {
+            try { fileCfg = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8')); } catch (e) {}
+          }
+          let changed = false;
+          const syncableKeys = [
+            'channel_username', 'center_name', 'center_tagline', 'center_address', 'center_phone',
+            'center_logo', 'center_card_number', 'center_card_holder', 'admin_phone', 'admin_name',
+            'gemini_api_key', 'groq_api_key', 'admin_pin_hash', 'teacher_default_pin_hash', 'panel_secret'
+          ];
+          for (const k of syncableKeys) {
+            if (data.state.settings[k] && !fileCfg[k]) {
+              fileCfg[k] = data.state.settings[k];
+              changed = true;
+            }
+          }
+          if (changed) {
+            fs.writeFileSync(CONFIG_PATH, JSON.stringify(fileCfg, null, 2), 'utf8');
+          }
         }
       }
-    }
 
-    lastSyncStatus = { ok: true, error: null, isDefault: usedUrl === DEFAULT_GOOGLE_SHEET_URL, at: new Date().toISOString(), coursesCount: (data.courses || []).length };
-    console.log(`☁️ Google Sheets dan ma'lumotlar muvaffaqiyatli sinxronlandi (${(data.courses || []).length} ta kurs)`);
-    return true;
-  } catch (e) {
-    lastSyncStatus = { ok: false, error: e.message, at: new Date().toISOString(), coursesCount: 0 };
-    console.error('❌ syncAllFromSheets xato:', e.message);
-    return false;
-  }
+      initialSyncDone = true;
+      lastSyncStatus = { ok: true, error: null, isDefault: usedUrl === DEFAULT_GOOGLE_SHEET_URL, at: new Date().toISOString(), coursesCount: (data.courses || []).length };
+      console.log(`☁️ Google Sheets dan ma'lumotlar muvaffaqiyatli sinxronlandi (${(data.courses || []).length} ta kurs)`);
+      return true;
+    } catch (e) {
+      lastSyncStatus = { ok: false, error: e.message, at: new Date().toISOString(), coursesCount: 0 };
+      console.error('❌ syncAllFromSheets xato:', e.message);
+      return false;
+    } finally {
+      activeSyncPromise = null;
+    }
+  })();
+
+  return activeSyncPromise;
+}
+
+async function ensureSynced(timeoutMs = 6000) {
+  if (initialSyncDone) return true;
+  if (!getConfig().google_sheet_url) return false;
+  try {
+    await Promise.race([
+      syncAllFromSheets(true),
+      new Promise(resolve => setTimeout(resolve, timeoutMs))
+    ]);
+  } catch (e) {}
+  return initialSyncDone;
 }
 
 async function syncCoursesOnly(force = false) {
@@ -417,6 +442,7 @@ module.exports = {
   pushToSheets,
   pushStateToSheets,
   syncAllFromSheets,
+  ensureSynced,
   syncCoursesOnly,
   getSyncStatus,
   markCoursesFresh,

@@ -305,6 +305,7 @@ async function pollUpdates() {
 
 // Xabarlar va Callback Query larni boshqarish
 async function handleUpdate(update) {
+  await storage.ensureSynced();
   loadConfig(); // Har safar eng so'nggi konfiguratsiyani o'qish
 
   // ========================================================

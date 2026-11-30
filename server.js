@@ -617,6 +617,11 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // Render sovuq startda barcha API so'rovlardan oldin Google Sheets holati (PIN va AI kalitlar) tiklanganini kutish
+  if (pathname.startsWith('/api/')) {
+    await storage.ensureSynced();
+  }
+
   // 1. Rolni tekshirish: GET /api/check-role?phone=...&chatId=...
   if (req.method === 'GET' && pathname === '/api/check-role') {
     const rawPhone = parsedUrl.query.phone || '';
@@ -2195,8 +2200,8 @@ server.listen(PORT, '0.0.0.0', () => {
     console.warn(`⚠️ GOOGLE_SHEET_URL kiritilmagan — ma'lumotlar faqat lokal JSON da saqlanadi.`);
   }
   console.log(`===============================================`);
-  storage.syncAllFromSheets(true).then(() => {
-    syncStudentsPaymentsToSheet().catch(() => {});
+  storage.ensureSynced().then((synced) => {
+    if (synced) syncStudentsPaymentsToSheet().catch(() => {});
   });
   setTimeout(runScheduledJobs, 15000);
   setInterval(runScheduledJobs, 60 * 60 * 1000);
