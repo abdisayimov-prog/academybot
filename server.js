@@ -579,7 +579,7 @@ function resolveRoleIdentity({ phone, chatId, initData }) {
   const isAdmin = !!found && (
     (found.role || '').toLowerCase().includes('admin') ||
     storage.isAdminPhone(found.phone) ||
-    (!!effectiveChatId && !!cfg.admin_chat_id && effectiveChatId === Number(cfg.admin_chat_id))
+    (!phoneClean && !!effectiveChatId && !!cfg.admin_chat_id && effectiveChatId === Number(cfg.admin_chat_id))
   );
   return { found, isAdmin, tgValid: tgCheck.valid, effectiveChatId, cfg, teachers };
 }
@@ -591,7 +591,7 @@ function sanitizeTeacherPublic(t) {
     name: t.name,
     phone: t.phone,
     role: t.role,
-    assignedCourse: t.assignedCourse || 'IELTS Intensive',
+    assignedCourse: t.assignedCourse || t.group || 'Umumiy kurs',
     group: t.group
   };
 }
@@ -758,7 +758,7 @@ const server = http.createServer(async (req, res) => {
             role: panelRole,
             phone: matchedUser.phone || '',
             name: matchedUser.name || (matchedIsAdmin ? 'Administrator' : 'Ustoz'),
-            assignedCourse: matchedIsAdmin ? 'Barcha kurslar' : (matchedUser.assignedCourse || 'IELTS Intensive')
+            assignedCourse: matchedIsAdmin ? 'Barcha kurslar' : (matchedUser.assignedCourse || matchedUser.group || 'Umumiy kurs')
           });
           res.writeHead(200, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ success: true, token, isAdmin: matchedIsAdmin, role: panelRole, teacher: sanitizeTeacherPublic(matchedUser) }));
@@ -854,7 +854,7 @@ const server = http.createServer(async (req, res) => {
         const newGroup = {
           id: Date.now(),
           name: name.trim(),
-          course: course || 'IELTS Intensive',
+          course: course || name.trim(),
           teacherPhone: auth.role === 'admin' ? (teacherPhone || auth.phone || '') : (auth.phone || teacherPhone || ''),
           teacherName: auth.role === 'admin' ? (teacherName || auth.name || 'Ustoz') : (auth.name || teacherName || 'Ustoz'),
           days: days || 'Dush-Chor-Jum',
@@ -943,13 +943,18 @@ const server = http.createServer(async (req, res) => {
           return;
         }
 
+        const roleStr = role?.trim() || 'Ustoz';
+        const isAddedAdmin = roleStr.toLowerCase().includes('admin');
+        const groupStr = group?.trim() || (isAddedAdmin ? 'Barcha guruhlar' : 'Asosiy guruh');
+        const courseStr = assignedCourse?.trim() || (isAddedAdmin ? 'Barcha kurslar' : groupStr);
+
         const newTeacher = {
           id: Date.now(),
           name: name.trim(),
           phone: formattedPhone,
-          role: role?.trim() || 'Ustoz',
-          assignedCourse: assignedCourse?.trim() || 'IELTS Intensive',
-          group: group?.trim() || 'Yangi guruh',
+          role: roleStr,
+          assignedCourse: courseStr,
+          group: groupStr,
           pinCode: rawPin,
           pinHash: storage.hashPin(rawPin)
         };
@@ -1026,14 +1031,15 @@ const server = http.createServer(async (req, res) => {
     let leads = loadJSON(LEADS_PATH).reverse();
 
     if (auth.role !== 'admin') {
-      const assigned = (currentTeacher?.assignedCourse || auth.assignedCourse || '').toLowerCase();
+      const assigned = (currentTeacher?.assignedCourse || currentTeacher?.group || auth.assignedCourse || '').toLowerCase();
       leads = leads.filter(l => {
         const leadCourse = (l.course || '').toLowerCase();
+        if (!assigned || assigned.includes('barcha') || assigned.includes('umumiy')) return true;
         if (assigned.includes('ielts') && (leadCourse.includes('ielts') || leadCourse.includes('sinov'))) return true;
         if (assigned.includes('english') && (leadCourse.includes('english') || leadCourse.includes('ingliz'))) return true;
         if (assigned.includes('front') && (leadCourse.includes('front') || leadCourse.includes('react') || leadCourse.includes('it'))) return true;
         if (assigned.includes('matem') && leadCourse.includes('matem')) return true;
-        return assigned ? leadCourse.includes(assigned) : true;
+        return leadCourse.includes(assigned) || assigned.includes(leadCourse);
       });
     }
 
@@ -1121,7 +1127,7 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
           receiptId,
           studentName: studentName || 'Noma\'lum o\'quvchi',
           studentPhone: studentPhone || '',
-          course: course || 'IELTS Intensive',
+          course: course || 'Umumiy kurs',
           amount: amount || '850 000 so\'m',
           imageUrl: imageUrl || null,
           chatId: chatId || null,

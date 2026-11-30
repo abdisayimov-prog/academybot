@@ -522,42 +522,55 @@ Iltimos, haqiqiy to'lov skrinshotini (Click / Payme kvitansiyasini) ilovamiz orq
     const action = pendingActions.get(Number(chatId)) || '';
     pendingActions.delete(Number(chatId));
 
-    if (teacher) {
-      // Bu O'QITUVCHI yoki ADMIN!
-      console.log(`👨‍🏫 O'qituvchi kirdi: ${teacher.name} (${teacher.phone})`);
-      const teacherAppUrl = buildAppUrl('teacher', teacher.phone, teacher.name, action);
+    if (isAdmin || teacher) {
+      const displayRole = isAdmin ? (teacher?.role || 'Bosh Administrator') : teacher.role;
+      const displayName = teacher?.name || firstName;
+      const displayPhone = teacher?.phone || rawPhone;
+      const displayCourse = isAdmin ? 'Barcha kurslar' : (teacher.assignedCourse || teacher.group || 'Umumiy kurs');
+      const panelMode = isAdmin ? 'admin' : 'teacher';
+      console.log(`${isAdmin ? '👑 Admin' : '👨‍🏫 Ustoz'} kirdi: ${displayName} (${displayPhone})`);
+      const panelAppUrl = buildAppUrl(panelMode, displayPhone, displayName, action);
 
-      // O'qituvchining shaxsiy Menu tugmasini ham Ustoz Paneliga ulaymiz
+      // Foydalanuvchining rolga mos shaxsiy Menu tugmasini ulaymiz
       try {
         await telegramRequest('setChatMenuButton', {
           chat_id: chatId,
           menu_button: {
             type: 'web_app',
-            text: '🔐 Ustoz Paneli',
-            web_app: { url: buildAppUrl('teacher', teacher.phone, teacher.name) }
+            text: isAdmin ? '👑 Admin Paneli' : '👨‍🏫 Ustoz Paneli',
+            web_app: { url: buildAppUrl(panelMode, displayPhone, displayName) }
           }
         });
       } catch (e) {}
 
-      const teacherMsg = `
-Assalomu alaykum, hurmatli ustoz <b>${teacher.name}</b>! 👨‍🏫
+      const panelMsg = isAdmin
+        ? `
+Assalomu alaykum, <b>${displayName}</b>! 👑
+
+Siz tizimning <b>Admin Paneli</b>ga tasdiqlandingiz:
+🏷 <b>Lavozim:</b> ${displayRole}
+
+Barcha lidlar, kurslar, guruhlar, to'lov cheklari, Auto-SMM, hisobotlar va ustozlarni boshqarish uchun quyidagi tugmani bosing: 👇
+        `
+        : `
+Assalomu alaykum, hurmatli ustoz <b>${displayName}</b>! 👨‍🏫
 
 Siz muvaffaqiyatli tasdiqlandingiz:
-🏷 <b>Lavozim:</b> ${teacher.role}
-👥 <b>Biriktirilgan yo'nalish:</b> ${teacher.assignedCourse || teacher.group}
+🏷 <b>Lavozim:</b> ${displayRole}
+👥 <b>Biriktirilgan yo'nalish:</b> ${displayCourse}
 
-Siz uchun maxsus <b>Boshqaruv Paneli</b> tayyor. Quyidagi tugmani bosib, yangi lidlarni ko'rishingiz, guruh ochishingiz va davomat qilishingiz mumkin: 👇
-      `;
+Siz uchun alohida <b>Ustoz Paneli</b> tayyor. Quyidagi tugmani bosib o'z guruhlaringizni boshqarishingiz, davomat qilishingiz va yo'nalishingiz lidlarini ko'rishingiz mumkin: 👇
+        `;
 
-      const teacherBtnText = action === 'mock'
+      const panelBtnText = action === 'mock'
         ? '🎟 Mock Test Sahifasini Ochish'
         : action === 'enroll'
           ? '📚 Kurslar Sahifasini Ochish'
-          : '🔐 Ustoz Boshqaruv Panelini Ochish';
+          : (isAdmin ? '👑 Admin Boshqaruv Panelini Ochish' : '👨‍🏫 Ustoz Panelini Ochish');
 
-      await sendMessage(chatId, teacherMsg, {
+      await sendMessage(chatId, panelMsg, {
         inline_keyboard: [
-          [{ text: teacherBtnText, web_app: { url: teacherAppUrl } }]
+          [{ text: panelBtnText, web_app: { url: panelAppUrl } }]
         ]
       });
 
@@ -623,7 +636,8 @@ Endi siz <b>${cfgStudent.center_name}</b> ilovasi orqali barcha kurslar, narxlar
       authorizedUsers.add(Number(chatId));
       const teachers = loadTeachers();
       const teacher = teachers.find(t => cleanPhone(t.phone) === cleanPhone(existingUser.phone));
-      const role = teacher ? 'teacher' : 'student';
+      const isExistingAdmin = (teacher && String(teacher.role || '').toLowerCase().includes('admin')) || storage.isAdminPhone(existingUser.phone);
+      const role = isExistingAdmin ? 'admin' : (teacher ? 'teacher' : 'student');
       const displayName = teacher ? teacher.name : (existingUser.name || firstName);
       const displayPhone = teacher ? teacher.phone : (existingUser.rawPhone || existingUser.phone);
       const appUrl = buildAppUrl(role, displayPhone, displayName, action);

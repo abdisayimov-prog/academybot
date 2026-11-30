@@ -412,7 +412,7 @@
             <div class="flex items-center gap-2">
               <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
               <span class="text-xs font-bold text-white">Sizning Kursingiz:</span>
-              <span id="dashTeacherCourse" class="text-xs font-extrabold text-indigo-300">IELTS Intensive</span>
+              <span id="dashTeacherCourse" class="text-xs font-extrabold text-indigo-300">Yuklanmoqda...</span>
             </div>
             <span class="text-[10px] text-slate-400 font-mono">Faqat sizning yo'nalishingiz</span>
           </div>
@@ -659,7 +659,12 @@
               </div>
               <div class="grid grid-cols-2 gap-2">
                 <input type="tel" id="newTeacherPhone" required placeholder="+998 90 123 45 67" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
-                <input type="text" id="newTeacherGroup" required placeholder="Guruh (masalan: IELTS 18:30)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+                <input type="text" id="newTeacherGroup" required placeholder="Guruh (masalan: Frontend 18:30)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+              </div>
+              <div>
+                <select id="newTeacherCourse" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
+                  <option value="">Yo'nalish / Kursni tanlang (ixtiyoriy — guruh nomi olinadi)</option>
+                </select>
               </div>
               <div class="grid grid-cols-2 gap-2">
                 <select id="newTeacherRole" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
@@ -1822,12 +1827,15 @@
 
       const roleBadge = document.getElementById('roleBadge');
       const cabTitle = document.getElementById('cabinetTabTitle');
+      const btnRoleTeacher = document.getElementById('btnRoleTeacher');
       if (currentIsAdmin) {
         if (roleBadge) roleBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400 mr-1 animate-ping"></span> Admin Paneli';
         if (cabTitle) cabTitle.textContent = 'Admin Paneli';
+        if (btnRoleTeacher) btnRoleTeacher.innerHTML = '<i class="fa-solid fa-crown mr-1.5 text-amber-400"></i> Admin Paneli';
       } else {
         if (roleBadge) roleBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-indigo-400 mr-1 animate-ping"></span> Ustoz Paneli';
         if (cabTitle) cabTitle.textContent = 'Ustoz Paneli';
+        if (btnRoleTeacher) btnRoleTeacher.innerHTML = '<i class="fa-solid fa-chalkboard-user mr-1.5"></i> Ustoz Paneli';
       }
 
       const adminOnlyTabIds = [
@@ -1844,8 +1852,10 @@
       if (!currentIsAdmin) {
         switchTeacherSubTab('attend');
       } else {
+        switchTeacherSubTab('leads');
         fetchMockSlots();
         fetchTeachersList();
+        renderTeacherCourseOptions();
       }
       fetchTeacherLeads();
       fetchTeacherGroups();
@@ -1880,15 +1890,17 @@
         const data = await res.json();
         if (res.ok && data.success && data.token) {
           panelAuthToken = data.token;
+          currentIsAdmin = !!data.isAdmin;
           sessionStorage.setItem('panel_auth_token', panelAuthToken);
+          sessionStorage.setItem('panel_auth_role', currentIsAdmin ? 'admin' : 'teacher');
+          sessionStorage.setItem('panel_auth_phone', String(data.teacher?.phone || currentTeacherData?.phone || paramPhone || '').replace(/\D/g, ''));
           panelAuthInfo.needsPinSetup = false;
           panelAuthInfo.hasAdminPin = true;
-          currentIsAdmin = !!data.isAdmin;
           if (data.teacher) {
             currentTeacherData = data.teacher;
             document.getElementById('dashTeacherName').textContent = data.teacher.name;
             document.getElementById('dashTeacherRole').textContent = data.teacher.role;
-            const cName = data.teacher.assignedCourse || 'IELTS Intensive';
+            const cName = data.teacher.assignedCourse || data.teacher.group || 'Umumiy kurs';
             document.getElementById('dashTeacherCourse').textContent = cName;
             document.getElementById('currentCourseLabel').textContent = cName;
             if (!currentIsAdmin && cName) filterTeacherCoursesOnly(cName);
@@ -1952,13 +1964,31 @@
         needsPinSetup: !!authInfo.needsPinSetup
       };
 
-      document.getElementById('roleBadge').innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-indigo-400 mr-1 animate-ping"></span> Ustoz Paneli';
+      const savedRole = sessionStorage.getItem('panel_auth_role') || '';
+      const savedPhone = sessionStorage.getItem('panel_auth_phone') || '';
+      const incomingPhone = String(teacher.phone || paramPhone || '').replace(/\D/g, '');
+      if (panelAuthToken && ((savedRole && savedRole !== (currentIsAdmin ? 'admin' : 'teacher')) || (incomingPhone && savedPhone && incomingPhone !== savedPhone))) {
+        panelAuthToken = '';
+        sessionStorage.removeItem('panel_auth_token');
+        sessionStorage.removeItem('panel_auth_role');
+        sessionStorage.removeItem('panel_auth_phone');
+      }
+
+      const btnRoleTeacher = document.getElementById('btnRoleTeacher');
+      if (currentIsAdmin) {
+        document.getElementById('roleBadge').innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400 mr-1 animate-ping"></span> Admin Paneli';
+        document.getElementById('cabinetTabTitle').textContent = 'Admin Paneli';
+        if (btnRoleTeacher) btnRoleTeacher.innerHTML = '<i class="fa-solid fa-crown mr-1.5 text-amber-400"></i> Admin Paneli';
+      } else {
+        document.getElementById('roleBadge').innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-indigo-400 mr-1 animate-ping"></span> Ustoz Paneli';
+        document.getElementById('cabinetTabTitle').textContent = 'Ustoz Paneli';
+        if (btnRoleTeacher) btnRoleTeacher.innerHTML = '<i class="fa-solid fa-chalkboard-user mr-1.5"></i> Ustoz Paneli';
+      }
       document.getElementById('roleBadge').className = 'inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20';
-      document.getElementById('cabinetTabTitle').textContent = 'Ustoz Paneli';
 
       document.getElementById('dashTeacherName').textContent = teacher.name;
       document.getElementById('dashTeacherRole').textContent = `${teacher.role}`;
-      const courseName = teacher.assignedCourse || 'IELTS Intensive';
+      const courseName = teacher.assignedCourse || teacher.group || 'Umumiy kurs';
       document.getElementById('dashTeacherCourse').textContent = courseName;
       document.getElementById('currentCourseLabel').textContent = courseName;
 
@@ -2091,12 +2121,18 @@
       if (tg?.HapticFeedback) tg.HapticFeedback.selectionChanged();
       panelAuthToken = '';
       sessionStorage.removeItem('panel_auth_token');
+      sessionStorage.removeItem('panel_auth_role');
+      sessionStorage.removeItem('panel_auth_phone');
       lockTeacherDashboard();
       switchCabinetRole('student');
     }
 
     function switchTeacherSubTab(tab) {
       if (tg?.HapticFeedback) tg.HapticFeedback.selectionChanged();
+      const adminOnlyTabs = ['courses', 'mock', 'payments', 'smm', 'director', 'teachers', 'settings'];
+      if (!currentIsAdmin && adminOnlyTabs.includes(tab)) {
+        tab = 'attend';
+      }
       const subTabs = {
         leads: { btn: 'btnSubTabLeads', view: 'teacherLeadsView', onOpen: fetchTeacherLeads },
         attend: { btn: 'btnSubTabAttend', view: 'teacherAttendView', onOpen: fetchTeacherGroups },
@@ -2389,7 +2425,7 @@
         name,
         days,
         time,
-        course: currentTeacherData?.assignedCourse || 'IELTS Intensive',
+        course: currentTeacherData?.assignedCourse || currentTeacherData?.group || name,
         teacherPhone: currentTeacherData?.phone || '',
         teacherName: currentTeacherData?.name || 'Ustoz'
       };
@@ -2487,13 +2523,15 @@
       const phone = document.getElementById('newTeacherPhone').value.trim();
       const group = document.getElementById('newTeacherGroup').value.trim();
       const role = document.getElementById('newTeacherRole')?.value || 'Ustoz';
+      const selectedCourse = document.getElementById('newTeacherCourse')?.value?.trim() || '';
+      const assignedCourse = selectedCourse || (role.toLowerCase().includes('admin') ? 'Barcha kurslar' : group);
       const pin = document.getElementById('newTeacherPin')?.value?.trim() || '';
 
       try {
         const res = await fetch('/api/teachers/add', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, phone, group, role, ...(pin ? { pin } : {}) })
+          body: JSON.stringify({ name, phone, group, assignedCourse, role, ...(pin ? { pin } : {}) })
         });
         const data = await res.json();
         if (data.success) {
@@ -3189,7 +3227,28 @@
       }
     }
 
+    function renderTeacherCourseOptions() {
+      const sel = document.getElementById('newTeacherCourse');
+      if (!sel) return;
+      const cur = sel.value;
+      sel.innerHTML = '<option value="">Yo\'nalish / Kursni tanlang (ixtiyoriy — guruh nomi olinadi)</option>';
+      if (Array.isArray(allCoursesData)) {
+        allCoursesData.forEach(c => {
+          const opt = document.createElement('option');
+          opt.value = c.name;
+          opt.textContent = c.name;
+          sel.appendChild(opt);
+        });
+      }
+      const allOpt = document.createElement('option');
+      allOpt.value = 'Barcha kurslar';
+      allOpt.textContent = '🌐 Barcha kurslar';
+      sel.appendChild(allOpt);
+      if (cur) sel.value = cur;
+    }
+
     function renderSmmCourseOptions(selectNewest = false) {
+      renderTeacherCourseOptions();
       const select = document.getElementById('smmCourseSelect');
       if (!select) return;
 
