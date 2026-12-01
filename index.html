@@ -426,25 +426,25 @@
           <button id="btnSubTabAttend" onclick="switchTeacherSubTab('attend')" class="py-2 rounded-xl font-bold text-slate-400 hover:text-white">
             <i class="fa-solid fa-chalkboard-user block mb-0.5 text-xs"></i> Guruhlar
           </button>
-          <button id="btnSubTabCourses" onclick="switchTeacherSubTab('courses')" class="py-2 rounded-xl font-bold text-slate-400 hover:text-white">
+          <button id="btnSubTabCourses" onclick="switchTeacherSubTab('courses')" class="hidden py-2 rounded-xl font-bold text-slate-400 hover:text-white">
             <i class="fa-solid fa-graduation-cap block mb-0.5 text-xs text-indigo-400"></i> Kurslar
           </button>
-          <button id="btnSubTabMock" onclick="switchTeacherSubTab('mock')" class="py-2 rounded-xl font-bold text-slate-400 hover:text-white">
+          <button id="btnSubTabMock" onclick="switchTeacherSubTab('mock')" class="hidden py-2 rounded-xl font-bold text-slate-400 hover:text-white">
             <i class="fa-solid fa-ticket block mb-0.5 text-xs text-purple-400"></i> Mock Test
           </button>
-          <button id="btnSubTabPayments" onclick="switchTeacherSubTab('payments')" class="py-2 rounded-xl font-bold text-slate-400 hover:text-white">
+          <button id="btnSubTabPayments" onclick="switchTeacherSubTab('payments')" class="hidden py-2 rounded-xl font-bold text-slate-400 hover:text-white">
             <i class="fa-solid fa-wallet block mb-0.5 text-xs text-amber-400"></i> To'lovlar
           </button>
-          <button id="btnSubTabSMM" onclick="switchTeacherSubTab('smm')" class="py-2 rounded-xl font-bold text-slate-400 hover:text-white">
+          <button id="btnSubTabSMM" onclick="switchTeacherSubTab('smm')" class="hidden py-2 rounded-xl font-bold text-slate-400 hover:text-white">
             <i class="fa-solid fa-bullhorn block mb-0.5 text-xs text-pink-400"></i> Auto-SMM
           </button>
-          <button id="btnSubTabDirector" onclick="switchTeacherSubTab('director')" class="py-2 rounded-xl font-bold text-slate-400 hover:text-white">
+          <button id="btnSubTabDirector" onclick="switchTeacherSubTab('director')" class="hidden py-2 rounded-xl font-bold text-slate-400 hover:text-white">
             <i class="fa-solid fa-chart-line block mb-0.5 text-xs text-emerald-400"></i> Hisobot
           </button>
-          <button id="btnSubTabTeachers" onclick="switchTeacherSubTab('teachers')" class="py-2 rounded-xl font-bold text-slate-400 hover:text-white">
+          <button id="btnSubTabTeachers" onclick="switchTeacherSubTab('teachers')" class="hidden py-2 rounded-xl font-bold text-slate-400 hover:text-white">
             <i class="fa-solid fa-user-plus block mb-0.5 text-xs text-sky-400"></i> Ustozlar
           </button>
-          <button id="btnSubTabSettings" onclick="switchTeacherSubTab('settings')" class="py-2 rounded-xl font-bold text-slate-400 hover:text-white">
+          <button id="btnSubTabSettings" onclick="switchTeacherSubTab('settings')" class="hidden py-2 rounded-xl font-bold text-slate-400 hover:text-white">
             <i class="fa-solid fa-gear block mb-0.5 text-xs text-slate-300"></i> Sozlamalar
           </button>
         </div>
@@ -2145,10 +2145,14 @@
         settings: { btn: 'btnSubTabSettings', view: 'teacherSettingsView', onOpen: loadCenterSettings }
       };
 
-      Object.values(subTabs).forEach(({ btn, view }) => {
+      Object.entries(subTabs).forEach(([key, { btn, view }]) => {
         const bEl = document.getElementById(btn);
         const vEl = document.getElementById(view);
-        if (bEl) bEl.className = 'py-2 rounded-xl font-bold text-slate-400 hover:text-white';
+        if (bEl) {
+          bEl.classList.remove('bg-indigo-600', 'text-white', 'shadow-sm');
+          bEl.classList.add('text-slate-400', 'hover:text-white');
+          if (!currentIsAdmin && adminOnlyTabs.includes(key)) bEl.classList.add('hidden');
+        }
         if (vEl) vEl.classList.add('hidden');
       });
 
@@ -2156,7 +2160,10 @@
       if (!active) return;
       const activeBtn = document.getElementById(active.btn);
       const activeView = document.getElementById(active.view);
-      if (activeBtn) activeBtn.className = 'py-2 rounded-xl font-bold bg-indigo-600 text-white shadow-sm';
+      if (activeBtn) {
+        activeBtn.classList.remove('hidden', 'text-slate-400', 'hover:text-white');
+        activeBtn.classList.add('bg-indigo-600', 'text-white', 'shadow-sm');
+      }
       if (activeView) activeView.classList.remove('hidden');
       if (active.onOpen) active.onOpen();
     }
