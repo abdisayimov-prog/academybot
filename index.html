@@ -639,6 +639,35 @@
               <!-- Dinamik ochish / yopish tugmalari va talabalar ro'yxati -->
             </div>
           </div>
+
+          <!-- Markazning Mock Test E'lon Shabloni -->
+          <div class="glass-card rounded-2xl p-4 border border-purple-500/20">
+            <div class="flex items-center justify-between mb-2">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-white flex items-center gap-1.5">
+                <i class="fa-solid fa-file-lines text-purple-400"></i> Mock E'lon Shabloni
+              </h4>
+              <button type="button" onclick="toggleTemplateBox('mock')" class="text-[11px] text-purple-300 font-semibold hover:underline">
+                Tahrirlash
+              </button>
+            </div>
+            <p class="text-[11px] text-slate-400 leading-relaxed">
+              Markazingizning Mock test e'loni ushbu shablon asosida kanalga chiqadi.
+            </p>
+            <div id="mockTemplateBox" class="hidden mt-3 space-y-2">
+              <textarea id="mockTemplateInput" rows="7" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-[11px] font-mono text-white placeholder-slate-500 focus:outline-none focus:border-purple-500"></textarea>
+              <div class="text-[10px] text-slate-400 leading-relaxed">
+                O'zgaruvchilar: <code class="text-purple-300">{center_name}</code>, <code class="text-purple-300">{title}</code>, <code class="text-purple-300">{date}</code>, <code class="text-purple-300">{price}</code>, <code class="text-purple-300">{description}</code>, <code class="text-purple-300">{shift1}</code>, <code class="text-purple-300">{shift1_slots}</code>, <code class="text-purple-300">{shift2}</code>, <code class="text-purple-300">{shift2_slots}</code>, <code class="text-purple-300">{address}</code>, <code class="text-purple-300">{phone}</code>
+              </div>
+              <div class="flex gap-2">
+                <button type="button" id="btnSaveMockTemplate" onclick="savePostTemplate('mock')" class="flex-1 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs active:scale-95">
+                  Shablonni Saqlash
+                </button>
+                <button type="button" onclick="resetPostTemplate('mock')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs">
+                  Standart
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- SUB-VIEW 3: USTOZLARNI BOSHQARISH (ADMIN) -->
@@ -754,15 +783,44 @@
             </div>
           </div>
 
+          <!-- Markazning Auto-SMM Shabloni -->
+          <div class="glass-card rounded-2xl p-4 border border-pink-500/20">
+            <div class="flex items-center justify-between mb-2">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-white flex items-center gap-1.5">
+                <i class="fa-solid fa-file-pen text-pink-400"></i> Markaz SMM Shabloni
+              </h4>
+              <button type="button" onclick="toggleTemplateBox('smm')" class="text-[11px] text-pink-300 font-semibold hover:underline">
+                Tahrirlash
+              </button>
+            </div>
+            <p class="text-[11px] text-slate-400 leading-relaxed">
+              Har bir kurs posti shu shablon bo'yicha yaratiladi — matn va uslubni markazingizga moslang.
+            </p>
+            <div id="smmTemplateBox" class="hidden mt-3 space-y-2">
+              <textarea id="smmTemplateInput" rows="7" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-[11px] font-mono text-white placeholder-slate-500 focus:outline-none focus:border-pink-500"></textarea>
+              <div class="text-[10px] text-slate-400 leading-relaxed">
+                O'zgaruvchilar: <code class="text-pink-300">{center_name}</code>, <code class="text-pink-300">{course}</code>, <code class="text-pink-300">{description}</code>, <code class="text-pink-300">{teacher}</code>, <code class="text-pink-300">{days}</code>, <code class="text-pink-300">{time}</code>, <code class="text-pink-300">{price}</code>, <code class="text-pink-300">{discount}</code>, <code class="text-pink-300">{address}</code>, <code class="text-pink-300">{phone}</code>
+              </div>
+              <div class="flex gap-2">
+                <button type="button" id="btnSaveSmmTemplate" onclick="savePostTemplate('smm')" class="flex-1 py-2 rounded-xl bg-pink-600 hover:bg-pink-500 text-white font-bold text-xs active:scale-95">
+                  Shablonni Saqlash
+                </button>
+                <button type="button" onclick="resetPostTemplate('smm')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs">
+                  Standart
+                </button>
+              </div>
+            </div>
+          </div>
+
           <!-- Generated Post Preview -->
           <div id="smmPreviewCard" class="hidden glass-card rounded-2xl p-4 border border-indigo-500/30">
             <div class="flex items-center justify-between mb-2">
               <span class="text-xs font-bold text-white flex items-center gap-1.5">
-                <i class="fa-brands fa-telegram text-sky-400 text-sm"></i> Telegram Post Ko'rinishi
+                <i class="fa-brands fa-telegram text-sky-400 text-sm"></i> Telegram Post Ko'rinishi (tahrirlash mumkin)
               </span>
               <span class="text-[10px] text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md font-mono">Tayyor</span>
             </div>
-            <div id="smmPreviewText" class="p-3 rounded-xl bg-slate-900/90 border border-white/5 text-xs text-slate-200 whitespace-pre-line font-sans mb-3"></div>
+            <textarea id="smmPreviewText" rows="8" class="w-full p-3 rounded-xl bg-slate-900/90 border border-white/10 text-xs text-slate-200 font-sans mb-3 focus:outline-none focus:border-sky-500"></textarea>
 
             <button onclick="handlePublishSMM()" id="btnPublishSMM" class="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white font-bold text-xs shadow-lg active:scale-95 flex items-center justify-center gap-2">
               <i class="fa-solid fa-paper-plane"></i> <span>Kanalga Chiqarish 🚀 (Inline Tugma Bilan)</span>
@@ -1351,11 +1409,19 @@
           <textarea id="mockPubDesc" rows="2" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-purple-500">Har shanba xalqaro standartda 4 ta bo'lim (L, R, W, S) bo'yicha imtihon va 24 soatda tezkor baholash.</textarea>
         </div>
 
-        <div class="p-3 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center gap-2.5">
-          <input type="checkbox" id="mockPubSendTelegram" checked class="w-4 h-4 rounded text-purple-600 focus:ring-purple-500 bg-slate-800 border-slate-600">
-          <label for="mockPubSendTelegram" class="text-xs text-purple-200 cursor-pointer">
-            Telegram kanalga marketing e'lonini ham yuborish 🚀
-          </label>
+        <div class="p-3 rounded-xl bg-purple-500/10 border border-purple-500/20 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <input type="checkbox" id="mockPubSendTelegram" checked class="w-4 h-4 rounded text-purple-600 focus:ring-purple-500 bg-slate-800 border-slate-600">
+              <label for="mockPubSendTelegram" class="text-xs text-purple-200 cursor-pointer">
+                Telegram kanalga e'lonni ham yuborish 🚀
+              </label>
+            </div>
+            <button type="button" onclick="previewMockModalPost()" class="text-[10px] text-purple-300 font-semibold hover:underline">
+              Shablondan ko'rish
+            </button>
+          </div>
+          <textarea id="mockPubCustomPost" rows="5" placeholder="Bo'sh qoldirsangiz markazingizning Mock shabloni avtomatik ishlaydi..." class="hidden w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-[11px] text-white placeholder-slate-500 focus:outline-none focus:border-purple-500"></textarea>
         </div>
 
         <div class="flex gap-2 pt-2">
@@ -1553,6 +1619,49 @@
       if (sPhoneIn) sPhoneIn.value = cPhone;
       if (sChanIn) sChanIn.value = centerSettings.channel_username || '';
       if (sLogoUrlIn) sLogoUrlIn.value = cLogo && !cLogo.startsWith('data:') ? cLogo : (cLogo ? 'Saqlangan logo rasmi' : '');
+      const smmTplIn = document.getElementById('smmTemplateInput');
+      const mockTplIn = document.getElementById('mockTemplateInput');
+      if (smmTplIn && centerSettings.smm_template) smmTplIn.value = centerSettings.smm_template;
+      if (mockTplIn && centerSettings.mock_template) mockTplIn.value = centerSettings.mock_template;
+    }
+
+    function toggleTemplateBox(scope) {
+      const box = document.getElementById(`${scope}TemplateBox`);
+      if (box) box.classList.toggle('hidden');
+    }
+
+    async function savePostTemplate(scope) {
+      const input = document.getElementById(`${scope}TemplateInput`);
+      const val = input ? input.value.trim() : '';
+      if (!val) return alert('Shablon matni bo\'sh bo\'lmasin!');
+      const btn = document.getElementById(scope === 'mock' ? 'btnSaveMockTemplate' : 'btnSaveSmmTemplate');
+      if (btn) btn.disabled = true;
+      try {
+        const key = scope === 'mock' ? 'mock_template' : 'smm_template';
+        const res = await fetch('/api/settings/center', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ [key]: val })
+        });
+        const data = await res.json();
+        if (data.success) {
+          applyCenterSettings(data);
+          alert('✅ Markaz shabloni saqlandi!');
+        } else {
+          alert('❌ Xato: ' + (data.error || 'Saqlanmadi'));
+        }
+      } catch (e) {
+        alert('Server bilan aloqa xatosi');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function resetPostTemplate(scope) {
+      const def = scope === 'mock' ? centerSettings.default_mock_template : centerSettings.default_smm_template;
+      const input = document.getElementById(`${scope}TemplateInput`);
+      if (input && def) input.value = def;
+      await savePostTemplate(scope);
     }
 
     function renderCenterCardUI(cardNum, cardHolder) {
@@ -2980,7 +3089,33 @@
         if (currentMockConfig.shift2?.name) document.getElementById('mockPubShift2Name').value = currentMockConfig.shift2.name;
         if (currentMockConfig.shift2?.total) document.getElementById('mockPubShift2Slots').value = currentMockConfig.shift2.total;
       }
+      const customBox = document.getElementById('mockPubCustomPost');
+      if (customBox) {
+        customBox.value = '';
+        customBox.classList.add('hidden');
+      }
       document.getElementById('mockPublishModal').classList.remove('hidden');
+    }
+
+    function previewMockModalPost() {
+      const box = document.getElementById('mockPubCustomPost');
+      if (!box) return;
+      const tpl = document.getElementById('mockTemplateInput')?.value?.trim() || centerSettings.mock_template || centerSettings.default_mock_template || '';
+      const vars = {
+        center_name: centerSettings.center_name || '',
+        title: document.getElementById('mockPubTitle')?.value?.trim() || '',
+        date: document.getElementById('mockPubDate')?.value?.trim() || '',
+        price: document.getElementById('mockPubPrice')?.value?.trim() || '',
+        description: document.getElementById('mockPubDesc')?.value?.trim() || '',
+        shift1: document.getElementById('mockPubShift1Name')?.value?.trim() || '',
+        shift1_slots: document.getElementById('mockPubShift1Slots')?.value || '',
+        shift2: document.getElementById('mockPubShift2Name')?.value?.trim() || '',
+        shift2_slots: document.getElementById('mockPubShift2Slots')?.value || '',
+        address: centerSettings.center_address || '',
+        phone: centerSettings.center_phone || ''
+      };
+      box.value = tpl.replace(/\{([a-z0-9_]+)\}/gi, (_, k) => String(vars[k] ?? '').trim());
+      box.classList.remove('hidden');
     }
 
     function closeMockPublishModal() {
@@ -2993,6 +3128,8 @@
       btn.disabled = true;
       btn.innerHTML = '<i class="fa-solid fa-spinner animate-spin"></i> E\'lon qilinmoqda...';
 
+      const customPostText = document.getElementById('mockPubCustomPost')?.value?.trim() || '';
+      const mockTemplate = document.getElementById('mockTemplateInput')?.value?.trim() || '';
       const payload = {
         title: document.getElementById('mockPubTitle').value.trim(),
         date: document.getElementById('mockPubDate').value.trim(),
@@ -3002,7 +3139,9 @@
         shift1Slots: document.getElementById('mockPubShift1Slots').value,
         shift2Name: document.getElementById('mockPubShift2Name').value.trim(),
         shift2Slots: document.getElementById('mockPubShift2Slots').value,
-        sendTelegram: document.getElementById('mockPubSendTelegram').checked
+        sendTelegram: document.getElementById('mockPubSendTelegram').checked,
+        ...(mockTemplate ? { mockTemplate } : {}),
+        ...(customPostText ? { customPostText } : {})
       };
 
       try {
@@ -3307,6 +3446,7 @@
       btn.disabled = true;
 
       try {
+        const tplVal = document.getElementById('smmTemplateInput')?.value?.trim() || '';
         const res = await fetch('/api/smm/generate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -3316,13 +3456,15 @@
             time: document.getElementById('smmTime').value,
             price: document.getElementById('smmPrice')?.value || '',
             description: document.getElementById('smmDesc')?.value || '',
-            discount: document.getElementById('smmDiscount').value
+            discount: document.getElementById('smmDiscount').value,
+            ...(tplVal ? { template: tplVal } : {})
           })
         });
         const data = await res.json();
         if (data.success) {
           currentSmmPostText = data.postText;
-          document.getElementById('smmPreviewText').innerHTML = data.postText;
+          const prevEl = document.getElementById('smmPreviewText');
+          if (prevEl) prevEl.value = data.postText;
           document.getElementById('smmPreviewCard').classList.remove('hidden');
         }
       } catch (e) {
@@ -3339,12 +3481,13 @@
       btn.disabled = true;
 
       const channelUsername = document.getElementById('smmChannel')?.value?.trim() || '';
+      const editedPost = document.getElementById('smmPreviewText')?.value?.trim() || currentSmmPostText;
 
       try {
         const res = await fetch('/api/smm/post', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ postText: currentSmmPostText, channelUsername })
+          body: JSON.stringify({ postText: editedPost, channelUsername })
         });
         const data = await res.json();
         if (data.success) {

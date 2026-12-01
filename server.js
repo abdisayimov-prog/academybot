@@ -1422,24 +1422,32 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
         // Telegram kanalga marketing e'lonini yuborish
         let channelWarn = '';
         if (data.sendTelegram) {
+          if (typeof data.mockTemplate === 'string' && data.saveTemplate) {
+            saveConfig({ mock_template: data.mockTemplate.trim() });
+          }
           const cfg = getConfig();
           const targetChannel = storage.normalizeChannelTarget(data.channelUsername || cfg.channel_username);
           if (!targetChannel) {
             channelWarn = ' (Telegram kanal @username kiritilmagan — Auto-SMM bo\'limida kanalni saqlang)';
           } else {
-            const postText = `
-🎯 <b>DIQQAT, NAVBATDAGI RASMIY MOCK EXAM E'LON QILINDI!</b> 🚀
-
-📚 <b>Imtihon:</b> ${mockConfig.title}
-📅 <b>Sana:</b> ${mockConfig.date}
-💰 <b>To'lov:</b> ${mockConfig.price}
-📝 <b>Tavsif:</b> ${mockConfig.description}
-
-⏰ <b>1-smena:</b> ${mockConfig.shift1Name} (${mockConfig.shift1Slots} ta o'rin)
-⏰ <b>2-smena:</b> ${mockConfig.shift2Name} (${mockConfig.shift2Slots} ta o'rin)
-
-⚡ <i>Joylar soni cheklangan! Chipta olish uchun quyidagi tugmani bosing:</i>
-            `.trim();
+            const tpl = (typeof data.mockTemplate === 'string' && data.mockTemplate.trim())
+              ? data.mockTemplate.trim()
+              : (cfg.mock_template || storage.DEFAULT_MOCK_TEMPLATE);
+            const postText = (typeof data.customPostText === 'string' && data.customPostText.trim())
+              ? data.customPostText.trim()
+              : storage.renderMessageTemplate(tpl, {
+                  center_name: cfg.center_name,
+                  title: mockConfig.title,
+                  date: mockConfig.date,
+                  price: mockConfig.price,
+                  description: mockConfig.description,
+                  shift1: mockConfig.shift1Name,
+                  shift1_slots: mockConfig.shift1Slots,
+                  shift2: mockConfig.shift2Name,
+                  shift2_slots: mockConfig.shift2Slots,
+                  address: cfg.center_address,
+                  phone: cfg.center_phone
+                });
 
             const replyMarkup = {
               inline_keyboard: [
@@ -1567,28 +1575,30 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
     req.on('data', chunk => body += chunk.toString());
     req.on('end', () => {
       try {
-        const { course, teacher, days, time, price, discount, description } = JSON.parse(body);
+        const { course, teacher, days, time, price, discount, description, template, saveTemplate } = JSON.parse(body);
+        if (typeof template === 'string' && saveTemplate) {
+          saveConfig({ smm_template: template.trim() });
+        }
         const cfgSmm = getConfig();
+        const activeTemplate = (typeof template === 'string' && template.trim())
+          ? template.trim()
+          : (cfgSmm.smm_template || storage.DEFAULT_SMM_TEMPLATE);
 
-        // Jozibali marketing post shabloni
-        const lines = [
-          `🔥 <b>DIQQAT, YANGI GURUH OCHILMOQDA!</b> 🚀\n`,
-          `<b>${cfgSmm.center_name}</b>da <b>${course || "O'quv kursi"}</b> bo'yicha qabul boshlandi!\n`
-        ];
-        if (description) lines.push(`📌 ${description}`);
-        lines.push(`👨‍🏫 <b>Ustoz:</b> ${teacher || 'Malakali ustoz'}`);
-        if (days) lines.push(`📅 <b>Dars kunlari:</b> ${days}`);
-        if (time) lines.push(`⏰ <b>Vaqti:</b> ${time}`);
-        if (price) lines.push(`💰 <b>Oylik to'lov:</b> ${price}`);
-        if (discount) lines.push(`🎁 <b>Maxsus taklif:</b> ${discount}`);
-        lines.push(`\n📍 <b>Manzil:</b> ${cfgSmm.center_address} | 📞 ${cfgSmm.center_phone}`);
-        lines.push(`⚡ <i>Birinchi sinov darsi — MUTLAQO BEPUL!</i>\n`);
-        lines.push(`👉 Joy band qilish uchun quyidagi tugmani bosing:`);
-
-        const marketingPost = lines.join('\n');
+        const marketingPost = storage.renderMessageTemplate(activeTemplate, {
+          center_name: cfgSmm.center_name,
+          course: course || "O'quv kursi",
+          description: description || '',
+          teacher: teacher || 'Malakali ustoz',
+          days: days || '',
+          time: time || '',
+          price: price || '',
+          discount: discount || '',
+          address: cfgSmm.center_address,
+          phone: cfgSmm.center_phone
+        });
 
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ success: true, postText: marketingPost.trim() }));
+        res.end(JSON.stringify({ success: true, postText: marketingPost }));
       } catch (e) {
         res.writeHead(400, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ success: false, error: e.message }));
@@ -1665,6 +1675,10 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
       has_groq_key: !!cfg.groq_api_key,
       has_admin_pin: !!(cfg.admin_pin_hash || cfg.admin_pin_env),
       has_teacher_default_pin: !!(cfg.teacher_default_pin_hash || cfg.teacher_pin_env),
+      smm_template: cfg.smm_template || storage.DEFAULT_SMM_TEMPLATE,
+      mock_template: cfg.mock_template || storage.DEFAULT_MOCK_TEMPLATE,
+      default_smm_template: storage.DEFAULT_SMM_TEMPLATE,
+      default_mock_template: storage.DEFAULT_MOCK_TEMPLATE,
       ai_provider: cfg.gemini_api_key ? 'gemini' : (cfg.groq_api_key ? 'groq' : 'n8n')
     }));
     return;
@@ -1688,6 +1702,8 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
         if (typeof data.center_card_holder === 'string') updates.center_card_holder = data.center_card_holder.trim();
         if (typeof data.gemini_api_key === 'string') updates.gemini_api_key = data.gemini_api_key.trim();
         if (typeof data.groq_api_key === 'string') updates.groq_api_key = data.groq_api_key.trim();
+        if (typeof data.smm_template === 'string') updates.smm_template = data.smm_template.trim();
+        if (typeof data.mock_template === 'string') updates.mock_template = data.mock_template.trim();
         if (typeof data.center_logo === 'string') {
           const logoVal = data.center_logo.trim();
           if (logoVal.length > 42000) {
@@ -1710,6 +1726,10 @@ ${greeting} bugun <b>${record.groupName || 'dars'}</b> mashg'ulotiga kelmadi.
           center_logo: cfg.center_logo || '',
           center_card_number: cfg.center_card_number || '',
           center_card_holder: cfg.center_card_holder || '',
+          smm_template: cfg.smm_template || storage.DEFAULT_SMM_TEMPLATE,
+          mock_template: cfg.mock_template || storage.DEFAULT_MOCK_TEMPLATE,
+          default_smm_template: storage.DEFAULT_SMM_TEMPLATE,
+          default_mock_template: storage.DEFAULT_MOCK_TEMPLATE,
           has_gemini_key: !!cfg.gemini_api_key,
           has_groq_key: !!cfg.groq_api_key,
           ai_provider: cfg.gemini_api_key ? 'gemini' : (cfg.groq_api_key ? 'groq' : 'n8n')

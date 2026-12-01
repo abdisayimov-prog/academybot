@@ -62,6 +62,63 @@ function pickEditable(fileVal, envVal, fallback = '', allowEmptyOverride = false
   return String(fallback || '').trim();
 }
 
+const DEFAULT_SMM_TEMPLATE = [
+  '🔥 <b>DIQQAT, YANGI GURUH OCHILMOQDA!</b> 🚀',
+  '',
+  '<b>{center_name}</b>da <b>{course}</b> bo\'yicha qabul boshlandi!',
+  '📌 {description}',
+  '👨‍🏫 <b>Ustoz:</b> {teacher}',
+  '📅 <b>Dars kunlari:</b> {days}',
+  '⏰ <b>Vaqti:</b> {time}',
+  '💰 <b>Oylik to\'lov:</b> {price}',
+  '🎁 <b>Maxsus taklif:</b> {discount}',
+  '',
+  '📍 <b>Manzil:</b> {address} | 📞 {phone}',
+  '⚡ <i>Birinchi sinov darsi — MUTLAQO BEPUL!</i>',
+  '',
+  '👉 Joy band qilish uchun quyidagi tugmani bosing:'
+].join('\n');
+
+const DEFAULT_MOCK_TEMPLATE = [
+  '🎯 <b>DIQQAT, {center_name} DA NAVBATDAGI MOCK EXAM!</b> 🚀',
+  '',
+  '📚 <b>Imtihon:</b> {title}',
+  '📅 <b>Sana:</b> {date}',
+  '💰 <b>To\'lov:</b> {price}',
+  '📝 <b>Tavsif:</b> {description}',
+  '',
+  '⏰ <b>1-smena:</b> {shift1} ({shift1_slots} ta o\'rin)',
+  '⏰ <b>2-smena:</b> {shift2} ({shift2_slots} ta o\'rin)',
+  '',
+  '📍 <b>Manzil:</b> {address} | 📞 {phone}',
+  '⚡ <i>Joylar soni cheklangan! Chipta olish uchun quyidagi tugmani bosing:</i>'
+].join('\n');
+
+const SYNCABLE_SETTINGS_KEYS = [
+  'channel_username', 'center_name', 'center_tagline', 'center_address', 'center_phone',
+  'center_logo', 'center_card_number', 'center_card_holder', 'admin_phone', 'admin_name',
+  'gemini_api_key', 'groq_api_key', 'admin_pin_hash', 'teacher_default_pin_hash', 'panel_secret',
+  'smm_template', 'mock_template'
+];
+
+function renderMessageTemplate(templateStr, vars = {}) {
+  const src = String(templateStr || '');
+  const outLines = [];
+  for (const line of src.split('\n')) {
+    const tokens = line.match(/\{[a-z0-9_]+\}/gi);
+    if (tokens && tokens.length > 0) {
+      const allEmpty = tokens.every(tok => {
+        const key = tok.slice(1, -1);
+        return !String(vars[key] ?? '').trim();
+      });
+      if (allEmpty) continue;
+    }
+    const replaced = line.replace(/\{([a-z0-9_]+)\}/gi, (_, key) => String(vars[key] ?? '').trim());
+    outLines.push(replaced);
+  }
+  return outLines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
 function getConfig() {
   let fileCfg = {};
   if (fs.existsSync(CONFIG_PATH)) {
@@ -94,6 +151,8 @@ function getConfig() {
     n8n_lead_webhook: pickEditable(fileCfg.n8n_lead_webhook, process.env.N8N_LEAD_WEBHOOK, isLegacyDemoBot ? 'https://abdisayimov.app.n8n.cloud/webhook/apex-lead' : '', true),
     gemini_api_key: pickEditable(fileCfg.gemini_api_key, process.env.GEMINI_API_KEY, ''),
     groq_api_key: pickEditable(fileCfg.groq_api_key, process.env.GROQ_API_KEY, ''),
+    smm_template: pickEditable(fileCfg.smm_template, process.env.SMM_TEMPLATE, DEFAULT_SMM_TEMPLATE),
+    mock_template: pickEditable(fileCfg.mock_template, process.env.MOCK_TEMPLATE, DEFAULT_MOCK_TEMPLATE),
     admin_pin_hash: (fileCfg.admin_pin_hash || '').trim(),
     admin_pin_env: (process.env.ADMIN_PIN || '').trim(),
     teacher_default_pin_hash: (fileCfg.teacher_default_pin_hash || '').trim(),
@@ -122,14 +181,9 @@ function saveConfig(updates = {}) {
   try {
     fs.writeFileSync(CONFIG_PATH, JSON.stringify(merged, null, 2), 'utf8');
   } catch (e) {}
-  const syncableKeys = [
-    'channel_username', 'center_name', 'center_tagline', 'center_address', 'center_phone',
-    'center_logo', 'center_card_number', 'center_card_holder', 'admin_phone', 'admin_name',
-    'gemini_api_key', 'groq_api_key', 'admin_pin_hash', 'teacher_default_pin_hash', 'panel_secret'
-  ];
-  if (syncableKeys.some(k => updates[k] !== undefined)) {
+  if (SYNCABLE_SETTINGS_KEYS.some(k => updates[k] !== undefined)) {
     const statePayload = {};
-    syncableKeys.forEach(k => {
+    SYNCABLE_SETTINGS_KEYS.forEach(k => {
       if (merged[k] || updates[k] !== undefined) {
         statePayload[k] = merged[k] || '';
       }
@@ -337,12 +391,7 @@ async function syncAllFromSheets(force = false) {
             try { fileCfg = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8')); } catch (e) {}
           }
           let changed = false;
-          const syncableKeys = [
-            'channel_username', 'center_name', 'center_tagline', 'center_address', 'center_phone',
-            'center_logo', 'center_card_number', 'center_card_holder', 'admin_phone', 'admin_name',
-            'gemini_api_key', 'groq_api_key', 'admin_pin_hash', 'teacher_default_pin_hash', 'panel_secret'
-          ];
-          for (const k of syncableKeys) {
+          for (const k of SYNCABLE_SETTINGS_KEYS) {
             if (data.state.settings[k] && !fileCfg[k]) {
               fileCfg[k] = data.state.settings[k];
               changed = true;
@@ -428,6 +477,9 @@ function markCoursesFresh() {
 
 module.exports = {
   DEFAULT_GOOGLE_SHEET_URL,
+  DEFAULT_SMM_TEMPLATE,
+  DEFAULT_MOCK_TEMPLATE,
+  renderMessageTemplate,
   getConfig,
   saveConfig,
   hashPin,
