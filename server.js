@@ -504,6 +504,7 @@ async function runScheduledJobs() {
   if (scheduledJobRunning) return;
   scheduledJobRunning = true;
   try {
+    await storage.ensureSynced();
     await sendDirectorMonthlyReport(false);
     await sendPaymentReminders(false);
   } catch (e) {

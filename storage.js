@@ -98,7 +98,7 @@ const SYNCABLE_SETTINGS_KEYS = [
   'channel_username', 'center_name', 'center_tagline', 'center_address', 'center_phone',
   'center_logo', 'center_card_number', 'center_card_holder', 'admin_phone', 'admin_name',
   'gemini_api_key', 'groq_api_key', 'admin_pin_hash', 'teacher_default_pin_hash', 'panel_secret',
-  'smm_template', 'mock_template'
+  'smm_template', 'mock_template', 'last_payment_reminder_date', 'last_director_report_month'
 ];
 
 function renderMessageTemplate(templateStr, vars = {}) {
